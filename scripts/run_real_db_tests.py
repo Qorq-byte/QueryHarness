@@ -64,7 +64,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=ROOT / "data/real-db-acceptance/report.json")
     parser.add_argument("--filter", default="")
     parser.add_argument("--mysql-recovery", action="store_true", help="Start a second MySQL")
+    parser.add_argument(
+        "--timeout", type=int, default=1800, metavar="SECONDS",
+        help="Maximum pytest runtime, excluding startup and cleanup (1..7200, default 1800)",
+    )
     args = parser.parse_args(argv)
+    if not 1 <= args.timeout <= 7200:
+        parser.error("--timeout must be between 1 and 7200 seconds")
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
@@ -72,12 +78,16 @@ def main(argv: list[str] | None = None) -> int:
     report: dict[str, Any] = {"status": "starting", "services": {}, "cleanup": [],
                              "scope": "Disposable synthetic databases; no business or model calls"}
     result = 2
+    stage = "docker_engine"
+    started = time.monotonic()
+    report["pytest_timeout_seconds"] = args.timeout
     try:
         if docker("info", "--format", "{{.OSType}}").stdout.strip() != "linux":
             raise RuntimeError("Linux test containers are required")
         ports = {}
         images = {**IMAGES, **({"mysql-recovery": IMAGES["mysql"]} if args.mysql_recovery else {})}
         for kind, image in images.items():
+            stage = f"start_{kind}"
             image_id = docker("image", "inspect", image, "--format", "{{.Id}}").stdout.strip()
             if not image_id.startswith("sha256:"):
                 raise RuntimeError("Invalid test image identity")
@@ -116,9 +126,10 @@ def main(argv: list[str] | None = None) -> int:
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Disposable service startup deadline exceeded")
                 time.sleep(1)
+        stage = "pytest"
         environment = test_environment(ports)
         command = [sys.executable, "-m", "pytest", str(ROOT / "tests/real_db"),
-                   "-c", str(ROOT / "pyproject.toml"), "-q", "--strict-markers",
+                   "-c", str(ROOT / "pyproject.toml"), "-v", "--strict-markers",
                    f"--junitxml={output.with_suffix('.junit.xml')}"]
         if args.filter:
             command.extend(["-k", args.filter])
@@ -129,7 +140,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise RuntimeError("Unexpected test workspace location")
             with output.with_suffix(".pytest.txt").open("w", encoding="utf-8") as log:
                 completed = subprocess.run(command, cwd=workspace, env=environment, stdout=log,
-                                           stderr=subprocess.STDOUT, timeout=300, check=False)
+                                           stderr=subprocess.STDOUT, timeout=args.timeout,
+                                           check=False)
+        stage = "junit"
         result = completed.returncode
         report["status"] = "passed" if result == 0 else "failed"
         report["pytest_exit_code"] = result
@@ -143,8 +156,16 @@ def main(argv: list[str] | None = None) -> int:
                       for c in cases) for kind in IMAGES
         }
         report["test_count"] = len(cases)
-    except (Exception, KeyboardInterrupt):
+        report["skipped"] = sum(case.find("skipped") is not None for case in cases)
+        report["failures"] = sum(case.find("failure") is not None for case in cases)
+        report["errors"] = sum(case.find("error") is not None for case in cases)
+    except (Exception, KeyboardInterrupt) as exc:
         report["status"] = "stopped"
+        # Process arguments and driver errors may contain credentials. Publish
+        # only the failing stage and category, never the command or exception text.
+        report["failure_stage"] = stage
+        report["failure_type"] = type(exc).__name__
+        print(f"Acceptance stopped during {stage} ({type(exc).__name__})")
         result = 2
     finally:
         # docker run can create a container before returning a startup error. Discover
@@ -170,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 report["cleanup"].append({"container_id": identity, "removed": False})
                 report["status"] = "cleanup_failed"
                 result = 2
+        report["duration_seconds"] = round(time.monotonic() - started, 3)
         write_atomic(output, report)
     print(f"Disposable database tests: {report['status']}; owned_containers={len(owned)}")
     return result

@@ -39,7 +39,11 @@ def worker_environment(code_root=ROOT):
             "USERNAME", "USER", "LOGNAME", "LNAME",
         }
     }
-    return dict(environment, PYTHONPATH=str(code_root), PYTHONUTF8="1")
+    return dict(
+        environment, PYTHONPATH=str(code_root), PYTHONUTF8="1",
+        LITELLM_LOCAL_MODEL_COST_MAP="True", OPENBLAS_NUM_THREADS="1",
+        OMP_NUM_THREADS="1", RAYON_NUM_THREADS="2",
+    )
 
 
 async def launch_worker(directory, *, environment, port, database, children):
@@ -51,7 +55,9 @@ async def launch_worker(directory, *, environment, port, database, children):
             stdout=asyncio.subprocess.DEVNULL, stderr=stderr,
         )
     children.append(process)
-    async with asyncio.timeout(35):
+    # Include cold imports and bootstrap on resource-limited Windows runners.
+    # The admission/lease and HTTP request timeouts below remain unchanged.
+    async with asyncio.timeout(90 if sys.platform == "win32" else 35):
         while not (directory / "ready.json").exists():
             if process.returncode is not None:
                 raise AssertionError((directory / "stderr.txt").read_text(encoding="utf-8"))
