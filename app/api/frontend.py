@@ -1,12 +1,32 @@
 """Serve compiled frontend assets without falling back to runtime CDNs."""
 
+import re
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend_dist"
+
+
+# Match only esbuild content fingerprints and the Tailwind SHA-256 prefix.
+# Stable names (avatars, notices) must still revalidate on each visit.
+_FINGERPRINT = re.compile(r"-(?:[A-Z0-9]{8}|[0-9a-f]{16})\.(?:css|js|woff2?)$")
+
+
+class FrontendAssets(StaticFiles):
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 206, 304):
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable"
+                if _FINGERPRINT.search(path)
+                else "no-cache"
+            )
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 def register_frontend(app: FastAPI, directory: Path | None = None) -> None:
@@ -14,7 +34,7 @@ def register_frontend(app: FastAPI, directory: Path | None = None) -> None:
     root = directory if directory is not None else FRONTEND_DIR
     assets = root / "assets"
     if assets.is_dir():
-        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+        app.mount("/assets", FrontendAssets(directory=assets), name="assets")
     else:
         @app.get("/assets/{filename:path}", include_in_schema=False)
         async def missing_asset(filename: str) -> PlainTextResponse:

@@ -1,317 +1,322 @@
-"""MCP server management API endpoints.
-
-See SPEC §6.4 (MCP Protocol API) for the full specification.
-"""
+"""Operator API for registered MCP metadata and explicitly bound local capabilities."""
 
 from __future__ import annotations
 
 import json
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from app.config.settings import settings
+from app.mcp import local_catalog
 from app.mcp.registry import mcp_registry
+from app.models.mcp import MCPServerConfig
 
 router = APIRouter()
-
-# Track which servers have been manually stopped by the user.
-# Servers in this set will show as "stopped" regardless of their registry status.
-# Persisted to data/mcp_stopped_servers.json for survival across server restarts.
 _STOPPED_SERVERS_FILE = Path("data/mcp_stopped_servers.json")
-_stopped_servers: set[str] = set()
 
 
-def _load_stopped_servers() -> None:
-    """Load persisted stopped servers from disk."""
+def _load_stopped_servers() -> set[str]:
+    """Fail closed on corrupt state rather than silently enabling every tool."""
     try:
-        if _STOPPED_SERVERS_FILE.exists():
-            data = json.loads(_STOPPED_SERVERS_FILE.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                _stopped_servers.update(data)
-    except Exception:
-        pass
+        names = json.loads(_STOPPED_SERVERS_FILE.read_text(encoding="utf-8"))
+        if not isinstance(names, list) or not all(isinstance(item, str) for item in names):
+            raise ValueError
+        return set(names)
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError, RecursionError):
+        raise HTTPException(503, "无法读取 MCP 启停状态，请检查本地配置") from None
 
 
-def _save_stopped_servers() -> None:
-    """Persist stopped servers to disk."""
+def _save_stopped_servers(names: set[str]) -> None:
+    """Replace a complete file in one operation, before changing the registry."""
+    pending = None
     try:
-        _STOPPED_SERVERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _STOPPED_SERVERS_FILE.write_text(
-            json.dumps(sorted(_stopped_servers), ensure_ascii=False),
-            encoding="utf-8",
-        )
-    except Exception:
-        pass
+        directory = _STOPPED_SERVERS_FILE.parent
+        directory.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            mode="w", dir=directory, encoding="utf-8", prefix=".mcp-", delete=False
+        ) as stream:
+            pending = Path(stream.name)
+            json.dump(sorted(names), stream, ensure_ascii=False)
+        pending.replace(_STOPPED_SERVERS_FILE)
+    except OSError:
+        if pending is not None:
+            with suppress(OSError):
+                pending.unlink(missing_ok=True)
+        raise HTTPException(503, "无法保存 MCP 启停状态，原配置已保留") from None
 
 
-# Load persisted state on module import
-_load_stopped_servers()
+def _server(name: str) -> MCPServerConfig:
+    try:
+        return mcp_registry.get(name)
+    except KeyError:
+        raise HTTPException(404, "未注册此 MCP 服务") from None
 
-_BUILTIN_SERVERS = [
-    {
-        "name": "db_server",
-        "server_type": "database",
-        "port": 8081,
-        "tool_count": 4,
-        "resource_count": 2,
-        "status": "running",
-        "description": "数据库内省与执行工具",
-    },
-    {
-        "name": "knowledge_server",
-        "server_type": "knowledge",
-        "port": 8082,
-        "tool_count": 3,
-        "resource_count": 1,
-        "status": "running",
-        "description": "领域知识库检索",
-    },
-    {
-        "name": "vector_server",
-        "server_type": "vector",
-        "port": 8083,
-        "tool_count": 2,
-        "resource_count": 1,
-        "status": "running",
-        "description": "向量检索与 RAG",
-    },
-    {
-        "name": "learning_server",
-        "server_type": "learning",
-        "port": 8084,
-        "tool_count": 2,
-        "resource_count": 0,
-        "status": "stopped",
-        "description": "查询历史学习",
-    },
-]
+
+def _enabled(server: MCPServerConfig, stopped: set[str]) -> bool:
+    return server.name not in stopped and server.status != "inactive"
+
+
+def _entry(server: MCPServerConfig, stopped: set[str]) -> dict[str, Any]:
+    enabled = _enabled(server, stopped)
+    return {
+        "name": server.name,
+        "server_type": server.server_type,
+        "transport": server.transport,
+        "host": server.host,
+        "port": server.port,
+        "tool_count": len(server.tools),
+        "resource_count": len(server.resources),
+        "description": server.metadata.get("description", ""),
+        "last_health_check": (
+            server.last_health_check.isoformat() if server.last_health_check else None
+        ),
+        "enabled": enabled,
+        "catalog_status": "registered" if enabled else "disabled",
+        "kind": "builtin" if local_catalog.builtin(server) else "external",
+        "remote_checked": False,
+        "status": "running" if enabled and server.status == "active" else "stopped",
+    }
+
+
+def _tools(server: MCPServerConfig) -> list[dict[str, Any]]:
+    return [
+        {
+            "name": tool.name,
+            "description": tool.description,
+            "input_schema": tool.input_schema,
+            "implemented": local_catalog.builtin(server) and tool.name in local_catalog.TOOLS,
+        }
+        for tool in server.tools
+    ]
+
+
+def _resources(server: MCPServerConfig) -> list[dict[str, Any]]:
+    return [
+        {
+            "uri": item.uri,
+            "description": item.description,
+            "content_type": item.content_type,
+            "implemented": local_catalog.builtin(server) and item.uri in local_catalog.RESOURCES,
+        }
+        for item in server.resources
+    ]
 
 
 class RegisterServerRequest(BaseModel):
-    """Request body for POST /api/v1/mcp/servers/register."""
+    """Metadata registration never configures a client, process or network request."""
 
-    name: str = Field(..., min_length=1, description="MCP server name")
-    server_type: Literal["database", "knowledge", "vector", "learning", "external"] = Field(
-        default="external",
-        description="Server type: database, knowledge, vector, learning or external",
-    )
-    transport: Literal["sse", "stdio"] = Field(
-        default="sse", description="Transport: sse or stdio"
-    )
-    host: str = Field(default="127.0.0.1", description="Server host")
-    port: int = Field(default=8080, ge=1, le=65535, description="Server port")
-    description: str = Field(default="", description="Server description")
+    name: str = Field(min_length=1, max_length=128, pattern=r"^[\w .-]+$")
+    server_type: Literal["database", "knowledge", "vector", "learning", "external"] = "external"
+    transport: Literal["sse", "stdio"] = "sse"
+    host: str = Field(default="127.0.0.1", max_length=255, pattern=r"^[\w.:\[\]-]+$")
+    port: int = Field(default=8080, ge=1, le=65535)
+    description: str = Field(default="", max_length=512)
+
+    @field_validator("name")
+    @classmethod
+    def _usable_name(cls, value: str) -> str:
+        name = value.strip()
+        if name in {"", ".", ".."}:
+            raise ValueError("Invalid server name")
+        return name
 
 
 class CallToolRequest(BaseModel):
-    """Request body for POST /api/v1/mcp/tools/{tool_id}/call."""
-
-    arguments: dict[str, Any] = Field(default_factory=dict, description="Tool arguments")
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.get("/mcp/servers")
 async def list_mcp_servers() -> dict[str, Any]:
-    servers = mcp_registry.list_all()
-    if not servers:
-        # For built-in fallback, respect stopped state
-        builtin = []
-        for s in _BUILTIN_SERVERS:
-            s_copy = dict(s)
-            if s["name"] in _stopped_servers:
-                s_copy["status"] = "stopped"
-            builtin.append(s_copy)
-        return {"servers": builtin, "total": len(builtin)}
+    stopped = _load_stopped_servers()
+    servers = [_entry(server, stopped) for server in mcp_registry.list_all()]
     return {
-        "servers": [
-            {
-                "name": s.name,
-                "server_type": s.server_type,
-                "transport": s.transport,
-                "host": s.host,
-                "port": s.port,
-                "tool_count": len(s.tools),
-                "resource_count": len(s.resources),
-                "status": "stopped"
-                if s.name in _stopped_servers
-                else ("running" if s.status == "active" else "stopped"),
-                "description": s.metadata.get("description", ""),
-                "last_health_check": s.last_health_check.isoformat()
-                if s.last_health_check
-                else None,
-            }
-            for s in servers
-        ],
+        "servers": servers,
         "total": len(servers),
+        "scope": "local_catalog",
+        "configuration_read_only": bool(settings.shared_worker_release),
     }
 
 
 @router.get("/mcp/servers/{name}")
 async def get_mcp_server(name: str) -> dict[str, Any]:
-    try:
-        s = mcp_registry.get(name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
+    server = _server(name)
+    entry = _entry(server, _load_stopped_servers())
     return {
-        "name": s.name,
-        "server_type": s.server_type,
-        "transport": s.transport,
-        "host": s.host,
-        "port": s.port,
-        "status": s.status,
-        "tools": [{"name": t.name, "description": t.description} for t in s.tools],
-        "resources": [{"uri": r.uri, "description": r.description} for r in s.resources],
-        "last_health_check": s.last_health_check.isoformat() if s.last_health_check else None,
+        **entry,
+        "status": server.status if entry["enabled"] else "inactive",
+        "tools": _tools(server),
+        "resources": _resources(server),
     }
 
 
 @router.post("/mcp/servers/register", status_code=201)
 async def register_mcp_server(body: RegisterServerRequest) -> dict[str, Any]:
-    """Register a new MCP server."""
-    from app.models.mcp import MCPServerConfig
-
-    name = body.name.strip()
-    # Check for duplicates
-    try:
-        mcp_registry.get(name)
-        raise HTTPException(status_code=409, detail=f"MCP server '{name}' already registered")
-    except KeyError:
-        pass
-
-    config = MCPServerConfig(
-        name=name,
-        server_type=body.server_type,
-        transport=body.transport,
-        host=body.host,
-        port=body.port,
-        status="active",
-        metadata={"description": body.description},
+    name = body.name
+    if name in mcp_registry.list_names() or any(
+        item.name == name for item in local_catalog.BUILTINS
+    ):
+        raise HTTPException(409, "该 MCP 服务已注册或使用内置名称")
+    server = MCPServerConfig(
+        name=name, server_type=body.server_type, transport=body.transport,
+        host=body.host, port=body.port, metadata={"description": body.description},
     )
-    mcp_registry.register(config)
+    entry = _entry(server, _load_stopped_servers())
+    mcp_registry.register(server)
     return {
+        **entry,
         "status": "registered",
-        "name": name,
-        "server_type": body.server_type,
-        "registered_at": datetime.now().isoformat(),
+        "registered_at": server.registered_at.isoformat(),
+        "registration_scope": "process",
     }
 
 
 @router.delete("/mcp/servers/{name}")
 async def remove_mcp_server(name: str) -> dict[str, Any]:
-    """Remove a registered MCP server."""
-    try:
-        mcp_registry.get(name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-
+    if local_catalog.builtin(_server(name)):
+        raise HTTPException(409, "内置能力请使用停用操作")
+    stopped = _load_stopped_servers()
+    if name in stopped:
+        _save_stopped_servers(stopped - {name})
     mcp_registry.unregister(name)
-    _stopped_servers.discard(name)
-    _save_stopped_servers()
     return {"status": "removed", "name": name}
+
+
+def _set_enabled(name: str, enabled: bool) -> dict[str, Any]:
+    server = _server(name)
+    stopped = _load_stopped_servers()
+    updated = stopped - {name} if enabled else stopped | {name}
+    if updated != stopped:
+        _save_stopped_servers(updated)
+    server.status = "active" if enabled else "inactive"
+    server.last_health_check = None
+    status = "started" if enabled else "stopped"
+    return {
+        "status": status,
+        "name": name,
+        "enabled": enabled,
+        "remote_checked": False,
+        f"{status}_at": datetime.now().isoformat(),
+    }
 
 
 @router.post("/mcp/servers/{name}/stop")
 async def stop_mcp_server(name: str) -> dict[str, Any]:
-    """Stop a running MCP server. The server remains registered but is marked as stopped."""
-    # Check if server exists in registry or built-in list
-    try:
-        mcp_registry.get(name)
-    except KeyError:
-        if not any(s["name"] == name for s in _BUILTIN_SERVERS):
-            raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-
-    _stopped_servers.add(name)
-    _save_stopped_servers()
-    return {"status": "stopped", "name": name, "stopped_at": datetime.now().isoformat()}
+    return _set_enabled(name, False)
 
 
 @router.post("/mcp/servers/{name}/start")
 async def start_mcp_server(name: str) -> dict[str, Any]:
-    """Start a previously stopped MCP server."""
-    try:
-        mcp_registry.get(name)
-    except KeyError:
-        if not any(s["name"] == name for s in _BUILTIN_SERVERS):
-            raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-
-    _stopped_servers.discard(name)
-    _save_stopped_servers()
-    return {"status": "started", "name": name, "started_at": datetime.now().isoformat()}
+    return _set_enabled(name, True)
 
 
 @router.get("/mcp/servers/{name}/tools")
 async def list_mcp_server_tools(name: str) -> dict[str, Any]:
-    """Get available tools for a registered MCP server."""
-    try:
-        s = mcp_registry.get(name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-    return {
-        "name": name,
-        "tools": [{"name": t.name, "description": t.description} for t in s.tools],
-        "total": len(s.tools),
-    }
+    tools = _tools(_server(name))
+    return {"name": name, "tools": tools, "total": len(tools)}
 
 
 @router.get("/mcp/servers/{name}/resources")
 async def list_mcp_server_resources(name: str) -> dict[str, Any]:
-    """Get available resources for a registered MCP server."""
+    resources = _resources(_server(name))
+    return {"name": name, "resources": resources, "total": len(resources)}
+
+
+async def _invoke(
+    server: MCPServerConfig, handler: local_catalog.Handler | None, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    if not _enabled(server, _load_stopped_servers()):
+        raise HTTPException(409, "该 MCP 服务已停用")
+    if handler is None or not local_catalog.builtin(server):
+        raise HTTPException(501, "该能力尚未绑定本地处理程序")
     try:
-        s = mcp_registry.get(name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-    return {
-        "name": name,
-        "resources": [{"uri": r.uri, "description": r.description} for r in s.resources],
-        "total": len(s.resources),
-    }
+        return await handler(**arguments)
+    except ValidationError:
+        raise HTTPException(422, "调用参数与工具定义不符") from None
+    except HTTPException as exc:
+        if exc.status_code < 500:
+            raise
+        raise HTTPException(503, "本地依赖不可用") from None
+    except Exception:
+        raise HTTPException(503, "本地能力调用失败") from None
 
 
 @router.post("/mcp/tools/{tool_id}/call")
 async def call_mcp_tool(tool_id: str, body: CallToolRequest) -> dict[str, Any]:
-    """Call a registered MCP tool directly (debugging endpoint)."""
-    # Find the tool across all registered servers
-    for s in mcp_registry.list_all():
-        for t in s.tools:
-            if t.name == tool_id:
-                return {
-                    "status": "ok",
-                    "tool": tool_id,
-                    "server": s.name,
-                    "arguments": body.arguments,
-                    "result": {"message": f"Tool '{tool_id}' called successfully (simulated)"},
-                }
-    raise HTTPException(
-        status_code=404, detail=f"Tool '{tool_id}' not found in any registered MCP server"
-    )
+    servers = [
+        s for s in mcp_registry.list_all() if any(tool.name == tool_id for tool in s.tools)
+    ]
+    if not servers:
+        raise HTTPException(404, "未注册此 MCP 工具")
+    if len(servers) != 1:
+        raise HTTPException(409, "多个服务提供同名工具，无法确定调用目标")
+    server = servers[0]
+    result = await _invoke(server, local_catalog.TOOLS.get(tool_id), body.arguments)
+    return {
+        "status": "error" if result.get("status") == "error" else "ok",
+        "tool": tool_id,
+        "server": server.name,
+        "result": result,
+    }
+
+
+def _match_resource(template: str, uri: str) -> dict[str, str] | None:
+    """Match entire URI segments. Partial prefixes never select resources."""
+    parts, supplied = template.split("/"), uri.split("/")
+    if len(parts) != len(supplied):
+        return None
+    arguments: dict[str, str] = {}
+    for part, value in zip(parts, supplied, strict=True):
+        if part.startswith("{") and part.endswith("}"):
+            if not value or value in {".", ".."} or "{" in value or "}" in value:
+                return None
+            arguments[part[1:-1]] = value
+        elif part != value:
+            return None
+    return arguments
 
 
 @router.get("/mcp/resources/{resource_uri:path}")
 async def read_mcp_resource(resource_uri: str) -> dict[str, Any]:
-    """Read content from a registered MCP resource."""
-    # Find the resource across all registered servers
-    for s in mcp_registry.list_all():
-        for r in s.resources:
-            if r.uri == resource_uri or r.uri.startswith(resource_uri):
-                return {
-                    "status": "ok",
-                    "uri": resource_uri,
-                    "server": s.name,
-                    "description": r.description,
-                    "content": f"Resource '{resource_uri}' content (simulated)",
-                }
-    raise HTTPException(
-        status_code=404, detail=f"Resource '{resource_uri}' not found in any registered MCP server"
-    )
+    matches = [
+        (server, item, arguments)
+        for server in mcp_registry.list_all()
+        for item in server.resources
+        if (arguments := _match_resource(item.uri, resource_uri)) is not None
+    ]
+    if not matches:
+        raise HTTPException(404, "未匹配 MCP 资源，请提供完整 URI")
+    if len(matches) != 1:
+        raise HTTPException(409, "多个服务提供同一资源，无法确定读取目标")
+    server, item, arguments = matches[0]
+    content = await _invoke(server, local_catalog.RESOURCES.get(item.uri), arguments)
+    return {
+        "status": "ok", "uri": resource_uri, "server": server.name,
+        "description": item.description, "content": content,
+    }
 
 
 @router.post("/mcp/servers/{name}/health")
 async def check_mcp_server_health(name: str) -> dict[str, Any]:
-    try:
-        mcp_registry.get(name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found") from None
-    mcp_registry.update_health(name, "active")
-    return {"name": name, "status": "active", "checked_at": datetime.now().isoformat()}
+    server = _server(name)
+    if not _enabled(server, _load_stopped_servers()):
+        status, message = "inactive", "本地目录已停用此服务。"
+    else:
+        try:
+            ready, message = await local_catalog.check_dependencies(server)
+            status = "active" if ready else "error"
+        except Exception:
+            status, message = "error", "无法检查本地依赖，请检查服务配置。"
+    mcp_registry.update_health(name, status)
+    return {
+        "name": name, "status": status,
+        "check_scope": "local_catalog", "remote_checked": False,
+        "checked_at": datetime.now().isoformat(), "message": message,
+    }

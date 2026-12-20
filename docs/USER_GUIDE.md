@@ -1,6 +1,6 @@
 # QueryHarness — 用户使用手册
 
-> 版本: v0.1 · 更新: 2026-10-20
+> 本文保留 2026-10-20 的界面说明。当前版本请先看[安装与操作](optimization/full-project-operations.md)、[接口字段](optimization/full-project-interface-matrix.md)和[验收范围](optimization/full-project-acceptance.md)。
 
 ---
 

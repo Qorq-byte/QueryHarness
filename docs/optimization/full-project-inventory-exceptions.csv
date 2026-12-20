@@ -1,0 +1,573 @@
+﻿文件,行,所属符号,类别,捕获类型或豁免项,作用域内可见动作,调用符号举例,定性或复核点
+app/agents/bus.py,97,AgentBus.send,suppress,Exception,等待异步操作,callback,明确忽略该作用域的异常，核对是否限于可选分支
+app/agents/collaboration.py,482,select_mode,except,ValueError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/agents/feedback.py,128,FeedbackAgent.execute,except,Exception,设状态或默认值,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/feedback.py,128,FeedbackAgent.execute,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/agents/feedback.py,137,FeedbackAgent.execute,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/feedback.py,153,FeedbackAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/nl_understander.py,72,NLUnderstandingAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/orchestrator.py,148,OrchestratorAgent.run,except,Exception,返回、设状态或默认值,"OrchestratorResult, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/schema_retriever.py,101,SchemaRetrievalAgent.execute,except,Exception,设状态或默认值,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/schema_retriever.py,101,SchemaRetrievalAgent.execute,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/agents/schema_retriever.py,110,SchemaRetrievalAgent.execute,except,Exception,设状态或默认值,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/schema_retriever.py,110,SchemaRetrievalAgent.execute,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/agents/schema_retriever.py,129,SchemaRetrievalAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/sql_generator.py,98,SQLGenerationAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/sql_generator.py,137,SQLGenerationAgent.retry_with_correction,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/sql_validator.py,81,ValidationAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/tool_executor.py,85,ToolExecutionAgent.execute,except,Exception,返回、设状态或默认值,"_error, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/tool_executor.py,138,ToolExecutionAgent._execute_sql,except,KeyError,返回,_error,有返回路径，核对错误返回、空结果与正常结果的区分
+app/agents/tool_executor.py,154,ToolExecutionAgent._execute_sql,except,DirectSQLPermissionError,返回,"_error, perf_counter, round, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/agents/tool_executor.py,181,ToolExecutionAgent._call_mcp_tool,except,Exception,返回、设状态或默认值,"_error, perf_counter, round",宽泛捕获，核对故障是否仍可观测及回退边界
+app/agents/tool_executor.py,221,ToolExecutionAgent._get_schema,except,Exception,返回、设状态或默认值,"_error, perf_counter, round",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/__init__.py,53,_initialize_app,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/__init__.py,58,_initialize_app,except,RuntimeError,等待异步操作,"initialize_rag_engine, wait_for",限定异常分支，复核调用端的预期回退
+app/api/__init__.py,61,_initialize_app,except,Exception,等待异步操作、记录日志,"aclose_rag_engine, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/__init__.py,73,_initialize_app,except,Exception,设状态或默认值、记录日志,"LiteLLMRouter, RouterConfig, publish_llm_router, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/__init__.py,111,_close_app,except,Exception,记录日志,exception,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/__init__.py,121,_close_app,except,Exception,记录日志,exception,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/auth.py,75,AuthRoute.get_route_handler.handle,except,RequestValidationError,抛出或转译、设状态或默认值,"HTTPException, errors",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,96,_account_cursor,except,IntegrityError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,98,_account_cursor,except,"(Error, OSError, RuntimeError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,175,get_current_user,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,185,get_current_user,except,"(TypeError, ValueError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,197,get_current_user,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,256,register,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,258,register,except,IntegrityError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,262,register,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,287,login,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,289,login,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,310,me,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,312,me,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,372,change_password,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,374,change_password,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,393,upload_avatar,except,ValueError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,400,upload_avatar,except,OSError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,413,upload_avatar,except,BaseException,抛出或转译、清理或回滚,"HTTPException, isinstance, suppress, unlink",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,414,upload_avatar,suppress,OSError,清理或回滚,unlink,核对清理失败时的资源释放与原始错误保留
+app/api/auth.py,456,delete_account,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/auth.py,458,delete_account,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/documents.py,41,_documents,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/documents.py,43,_documents,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/domains.py,59,_read_domain,except,"(OSError, UnicodeError, yaml.YAMLError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/domains.py,83,_commit,except,FileExistsError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/domains.py,85,_commit,except,"(OSError, ValueError, TypeError, AttributeError, yaml.YAMLError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/domains.py,89,_commit,suppress,OSError,清理或回滚,unlink,核对清理失败时的资源释放与原始错误保留
+app/api/domains.py,133,_mirror,except,DomainCatalogNotFoundError,等待异步操作,write_item,限定异常分支，复核调用端的预期回退
+app/api/domains.py,138,_mirror,except,Exception,继续执行,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/domains.py,169,_sync_metrics,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/domains.py,327,delete_domain,except,OSError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/feedback.py,54,submit_feedback,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/feedback.py,61,submit_feedback,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/feedback.py,87,feedback_stats,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/feedback.py,110,recent_feedback,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/health.py,34,readiness,except,RuntimeError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/api/health.py,52,readiness,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,50,close_learning_stores,except,Exception,记录日志,"type, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,89,record_query,except,Exception,空语句,,自动查询采样失败不阻断主查询，反馈样本可缺失
+app/api/learning.py,121,_sync_with_feedback_store,except,Exception,空语句,,同步近期反馈平均分出错时保留内存快照。按日评分另从 SQLite 聚合
+app/api/learning.py,166,_get_fresh_candidates,except,Exception,返回、设状态或默认值、记录日志,"get, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,224,learning_stats,except,Exception,设状态或默认值、记录日志,"len, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,259,learning_stats,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,267,learning_stats,except,"(TypeError, ValueError)",设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/api/learning.py,304,query_pairs,except,Exception,空语句,,远程查询对读取失败且没有进程记录时返回空列表，无法据此确认无历史数据
+app/api/learning.py,329,rule_candidates,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,347,rule_candidates,except,Exception,空语句,,规则候选二次查询失败后使用内存副本，核对审批持久状态
+app/api/learning.py,379,review_rule_candidate,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,390,review_rule_candidate,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,418,review_rule_candidate,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,443,quality_trends,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,454,quality_trends,except,Exception,抛出或转译、记录日志,"HTTPException, type, warning",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/learning.py,493,refresh_rag_index,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/learning.py,520,rag_stats,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,537,rag_status,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,610,clear_rag_index,except,Exception,空语句,,索引清空后版本缓存失效失败不阻断响应，需复核刷新结果
+app/api/learning.py,619,clear_rag_index,except,Exception,返回,now,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/learning.py,636,clear_schema_database_index,except,RuntimeError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/learning.py,644,clear_schema_database_index,except,SchemaIndexWriteError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/learning.py,648,clear_schema_database_index,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,31,_load_stopped_servers,except,FileNotFoundError,返回,set,有返回路径，核对错误返回、空结果与正常结果的区分
+app/api/mcp_api.py,33,_load_stopped_servers,except,"(OSError, ValueError, RecursionError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,49,_save_stopped_servers,except,OSError,抛出或转译、清理或回滚,"HTTPException, suppress, unlink",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,51,_save_stopped_servers,suppress,OSError,清理或回滚,unlink,核对清理失败时的资源释放与原始错误保留
+app/api/mcp_api.py,59,_server,except,KeyError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,241,_invoke,except,ValidationError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,243,_invoke,except,HTTPException,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,247,_invoke,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/mcp_api.py,315,check_mcp_server_health,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/metrics.py,20,list_metrics,except,Exception,抛出或转译、设状态或默认值,"HTTPException, classify_query_failure, payload, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,70,QueryRoute.get_route_handler.handle,except,"(SessionConflictError, SessionCapacityError, SessionStoreUnavailableError, CoordinationUnavailableError, QueryCapacityError)",抛出或转译、设状态或默认值,"HTTPException, classify_query_failure, payload, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,109,_validate_model,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/query.py,109,_validate_model,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/api/query.py,344,QueryRequest.valid_declarations,except,Exception,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,441,submit_query,except,Exception,抛出或转译、设状态或默认值、记录日志,"HTTPException, classify_query_failure, exception, payload, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,489,_execute_sql_direct,except,KeyError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,495,_execute_sql_direct,except,DirectSQLPermissionError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,500,_execute_sql_direct,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/query.py,586,submit_query_stream.event_stream.execute,except,Exception,设状态或默认值、等待异步操作、记录日志,"classify_query_failure, dict, exception, payload, put",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/query.py,1039,read_usage_audit,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,67,test_connection,except,ValueError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,101,test_connection,except,NotImplementedError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,103,test_connection,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,124,connect_database,except,ValueError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,148,connect_database,except,NotImplementedError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,150,connect_database,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,159,_snapshot,except,KeyError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,163,_snapshot,except,NotImplementedError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,165,_snapshot,except,Exception,抛出或转译,"HTTPException, is_current",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,241,refresh_schema,suppress,Exception,设状态或默认值,get_schema_rag,明确忽略该作用域的异常，核对是否限于可选分支
+app/api/schema.py,247,refresh_schema,except,SchemaRefreshNotFoundError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,249,refresh_schema,except,SchemaRefreshConflictError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,254,refresh_schema,except,NotImplementedError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,256,refresh_schema,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,353,disconnect_database,except,KeyError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,363,disconnect_database,except,RuntimeError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/api/schema.py,379,disconnect_database,except,Exception,空语句,,断开连接后清理索引失败，响应中的清理标志和警告供重试
+app/api/schema.py,408,list_catalogs,except,KeyError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,433,list_catalogs,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/schema.py,483,_schedule_background_schema_indexing._index_schema_background,suppress,Exception,等待异步操作,"get_schema_rag, refresh_database_schema",明确忽略该作用域的异常，核对是否限于可选分支
+app/api/schema.py,495,_schedule_background_schema_indexing,except,Exception,空语句,,后台 Schema 任务调度异常不阻断连接，需检查索引并手动刷新
+app/api/settings.py,39,SettingsRoute.get_route_handler.handle,except,RequestValidationError,抛出或转译,"HTTPException, startswith",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,80,_get_store,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/settings.py,96,_read_settings_snapshot,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,281,_read_llm_configuration,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,317,_load_tenant_runtime,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,342,resolve_tenant_query_router,except,HTTPException,抛出或转译,QueryTenantLLMUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,439,_commit_llm_configuration,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,450,_commit_llm_configuration,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,480,_edit_tenant_llm_configuration.prepare,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,487,_edit_tenant_llm_configuration.prepare,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,489,_edit_tenant_llm_configuration.prepare,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,502,_edit_tenant_llm_configuration,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,504,_edit_tenant_llm_configuration,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,537,update_llm_settings,except,HTTPException,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,539,update_llm_settings,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,557,get_harness_settings,except,Exception,抛出或转译、记录日志,"HTTPException, warning",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,594,get_database_settings,except,Exception,抛出或转译、记录日志,"HTTPException, warning",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,662,update_rag_settings,except,Exception,抛出或转译、记录日志,"HTTPException, warning",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,690,_load_rag_configuration,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/settings.py,708,_rag_settings_view,except,ValueError,设状态或默认值,FusionWeights,限定异常分支，复核调用端的预期回退
+app/api/settings.py,777,reload_llm_router_from_db,except,Exception,抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/sql_utils.py,33,_single_statement,except,"(sqlglot.errors.SqlglotError, ValueError, RecursionError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/sql_utils.py,121,translate_sql,except,"(sqlglot.errors.SqlglotError, ValueError, RecursionError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/sql_utils.py,140,format_sql,except,"(sqlparse.exceptions.SQLParseError, ValueError, RecursionError)",抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/sql_utils.py,159,validate_sql,except,HTTPException,执行处理逻辑,"append, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/api/sql_utils.py,161,validate_sql,except,"(ValueError, RecursionError)",执行处理逻辑,append,限定异常分支，复核调用端的预期回退
+app/api/subagents.py,60,_registry,except,CoordinationUnavailableError,抛出或转译、设状态或默认值,"HTTPException, classify_query_failure, payload",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/subagents.py,111,query_subagent,except,PermissionError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/subagents.py,113,query_subagent,except,ValueError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/subagents.py,115,query_subagent,except,"(LookupError, NotImplementedError)",抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/tenant_domains.py,11,模块顶层,type: ignore,import-untyped,静态检查豁免,,驱动没有可用类型信息，依赖适配器调用测试
+app/api/tenant_domains.py,38,_catalog,except,DomainCatalogNotFoundError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/tenant_domains.py,40,_catalog,except,DomainCatalogConflictError,抛出或转译,"HTTPException, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/tenant_domains.py,42,_catalog,except,IntegrityError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/tenant_domains.py,48,_catalog,except,DataError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/tenant_domains.py,50,_catalog,except,Exception,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/api/workflows.py,30,_load_plan_catalog,except,"(ValueError, OSError)",跳过本轮,append,限定异常分支，复核调用端的预期回退
+app/api/workflows.py,130,workflow_stats,suppress,ValueError,执行处理逻辑,"append, float",明确忽略该作用域的异常，核对是否限于可选分支
+app/audit/store.py,163,validated_usage,except,"(TypeError, KeyError, OverflowError, RecursionError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/audit/store.py,251,UsageAuditStore.write,except,sqlite3.OperationalError,抛出或转译,"_is_transient, sleep",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/audit/store.py,310,audit_io,except,asyncio.CancelledError,抛出或转译、等待异步操作,"done, result, shield, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/audit/store.py,312,audit_io,suppress,"Exception, asyncio.CancelledError",等待异步操作,shield,涉及中断或取消，检查取消传播以及任务回收
+app/audit/store.py,314,audit_io,suppress,"Exception, asyncio.CancelledError",执行处理逻辑,result,涉及中断或取消，检查取消传播以及任务回收
+app/auth/access.py,78,verify_tenant_worker_configuration,except,CoordinationUnavailableError,抛出或转译、设状态或默认值,"HTTPException, classify_query_failure, payload",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/auth/avatars.py,118,save_avatar,except,OSError,抛出或转译、清理或回滚,"suppress, unlink",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/auth/avatars.py,119,save_avatar,suppress,OSError,清理或回滚,unlink,核对清理失败时的资源释放与原始错误保留
+app/auth/avatars.py,139,load_avatar,except,"(OSError, ValueError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/auth/database.py,163,init_auth_db,except,BaseException,抛出或转译、设状态或默认值、记录日志,exception,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/auth/tenant.py,32,normalize_tenant_id,except,ValueError,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/cache/query_cache.py,238,QueryPairCache._semantic_lookup,type: ignore,union-attr,静态检查豁免,,可选缓存依赖分支，核对初始化和关闭时序
+app/cache/query_cache.py,239,QueryPairCache._semantic_lookup,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/cache/query_cache.py,243,QueryPairCache._semantic_lookup,type: ignore,union-attr,静态检查豁免,,可选缓存依赖分支，核对初始化和关闭时序
+app/cache/query_cache.py,248,QueryPairCache._semantic_lookup,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/cache/query_cache.py,279,QueryPairCache._store_semantic,type: ignore,union-attr,静态检查豁免,,可选缓存依赖分支，核对初始化和关闭时序
+app/cache/query_cache.py,280,QueryPairCache._store_semantic,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/cache/query_cache.py,293,QueryPairCache._store_semantic,suppress,Exception,执行处理逻辑,"insert, tenant_namespace",明确忽略该作用域的异常，核对是否限于可选分支
+app/cache/query_cache.py,294,QueryPairCache._store_semantic,type: ignore,union-attr,静态检查豁免,,可选缓存依赖分支，核对初始化和关闭时序
+app/cache/query_cache.py,301,QueryPairCache._l2_count,type: ignore,union-attr,静态检查豁免,,可选缓存依赖分支，核对初始化和关闭时序
+app/cache/query_cache.py,304,QueryPairCache._l2_count,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/core/ambiguity.py,287,AmbiguityDetector.detect,noqa,ARG002,静态检查豁免,,扩展签名预留参数，当前未使用
+app/core/prompt_builder.py,757,PromptBuilder._render_rules,except,_re.error,空语句,,规则正则无效时仍将规则写入提示，可能扩大影响范围
+app/core/query_evidence.py,164,candidate_evidence,except,"(sqlglot.errors.SqlglotError, ValueError)",设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/core/schema_validation.py,19,check_schema_references,except,"(SqlglotError, ValueError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/schema_validation.py,102,qualify_schema_references,except,"(SqlglotError, ValueError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/sql_generator.py,293,SQLGenerator._temperature_sampling,except,IncompleteCompletionError,跳过本轮,append,限定异常分支，复核调用端的预期回退
+app/core/sql_generator.py,414,SQLGenerator._multi_perspective,except,IncompleteCompletionError,跳过本轮,append,限定异常分支，复核调用端的预期回退
+app/core/sql_validator.py,189,SQLValidator.validate,except,ValueError,设状态或默认值,append,限定异常分支，复核调用端的预期回退
+app/core/sql_validator.py,267,SQLValidator._parse_query,except,"(SqlglotError, ValueError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/sql_validator.py,285,SQLValidator._check_types,except,"(SqlglotError, ValueError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/sqr_builder.py,156,SQRBuilder.build,noqa,ARG002,静态检查豁免,,扩展签名预留参数，当前未使用
+app/core/sqr_builder.py,241,SQRBuilder._extract_order,type: ignore,arg-type,静态检查豁免,,排序方向值的静态类型收窄不足
+app/core/time_parser.py,69,_response_content,except,"(KeyError, IndexError, AttributeError, TypeError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/time_parser.py,352,TimeParser._llm_extract,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/core/time_parser.py,364,TimeParser._llm_extract,except,json.JSONDecodeError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/core/time_parser.py,376,TimeParser._llm_extract,except,ValueError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/db/clickhouse_source.py,67,ClickHouseConnection.connect,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/clickhouse_source.py,80,ClickHouseConnection._cancel_query,suppress,"httpx.HTTPError, TimeoutError, RuntimeError",执行处理逻辑,"raise_for_status, stream, timeout",明确忽略该作用域的异常，核对是否限于可选分支
+app/db/clickhouse_source.py,113,ClickHouseConnection._request,except,"(TimeoutError, asyncio.CancelledError)",抛出或转译、等待异步操作,_cancel_query,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/clickhouse_source.py,116,ClickHouseConnection._request,except,httpx.HTTPError,抛出或转译,ConnectionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/clickhouse_source.py,129,ClickHouseConnection._request,except,"(ValueError, TypeError, KeyError, RecursionError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,121,ConnectionFactory._create,except,BaseException,抛出或转译、等待异步操作,_close_handle,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,195,ConnectionFactory._connect_postgresql,except,ImportError,抛出或转译,ImportError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,215,ConnectionFactory._connect_mysql,except,BaseException,抛出或转译、等待异步操作、清理或回滚,"close, wait_closed",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,222,ConnectionFactory._connect_mysql,except,ImportError,抛出或转译,ImportError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,285,ConnectionFactory.describe_capabilities,suppress,"ImportError, ValueError, AttributeError",设状态或默认值,find_spec,明确忽略该作用域的异常，核对是否限于可选分支
+app/db/connections.py,348,ConnectionFactory._close_handle,except,asyncio.CancelledError,抛出或转译、等待异步操作,"done, result, shield, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/connections.py,350,ConnectionFactory._close_handle,suppress,"Exception, asyncio.CancelledError",等待异步操作,shield,涉及中断或取消，检查取消传播以及任务回收
+app/db/connections.py,352,ConnectionFactory._close_handle,suppress,"Exception, asyncio.CancelledError",执行处理逻辑,result,涉及中断或取消，检查取消传播以及任务回收
+app/db/connections.py,383,ConnectionFactory._close,except,RuntimeError,执行处理逻辑,"_aclose, run",限定异常分支，复核调用端的预期回退
+app/db/dialect_adapter.py,300,DialectAdapter.translate,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/db/dialect_adapter.py,302,DialectAdapter.translate,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/db/dialect_adapter.py,358,DialectAdapter.validate_translation,except,ImportError,空语句,,旧翻译检查在缺 SQLGlot 时保留初始 valid，生产应按锁文件安装
+app/db/dialect_adapter.py,360,DialectAdapter.validate_translation,except,Exception,设状态或默认值,str,宽泛捕获，核对故障是否仍可观测及回退边界
+app/db/mysql_schema.py,26,mysql_schema_cursor,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/query_targets.py,39,resolve_query_targets,except,KeyError,跳过本轮,append,限定异常分支，复核调用端的预期回退
+app/db/query_targets.py,46,resolve_query_targets,except,NotImplementedError,跳过本轮,append,限定异常分支，复核调用端的预期回退
+app/db/query_targets.py,52,resolve_query_targets,except,Exception,跳过本轮,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/db/runtime.py,60,native_call,except,asyncio.CancelledError,抛出或转译、等待异步操作,"done, interrupt, result, shield, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/runtime.py,61,native_call,suppress,Exception,执行处理逻辑,interrupt,明确忽略该作用域的异常，核对是否限于可选分支
+app/db/runtime.py,65,native_call,suppress,"Exception, asyncio.CancelledError",等待异步操作,shield,涉及中断或取消，检查取消传播以及任务回收
+app/db/runtime.py,67,native_call,suppress,"Exception, asyncio.CancelledError",执行处理逻辑,result,涉及中断或取消，检查取消传播以及任务回收
+app/db/runtime.py,75,discard_gate,except,RuntimeError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/db/schema_extractor.py,155,SchemaExtractor._extract_unlocked,except,Exception,空语句,,识别异常时仍出 Schema，不应把未标注等同于无敏感列
+app/db/schema_refresh.py,72,refresh_database_schema,except,KeyError,抛出或转译,SchemaRefreshNotFoundError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/schema_refresh.py,84,refresh_database_schema.verify_source,except,Exception,抛出或转译,SchemaRefreshConflictError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/schema_refresh.py,100,refresh_database_schema,except,SchemaRefreshConflictError,抛出或转译,invalidate,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/schema_refresh.py,103,refresh_database_schema,except,SchemaIndexWriteError,返回,"SchemaRefreshResult, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/db/schema_refresh.py,105,refresh_database_schema,except,Exception,返回,SchemaRefreshResult,宽泛捕获，核对故障是否仍可观测及回退边界
+app/db/snowflake_source.py,31,_drain_task,except,"(asyncio.CancelledError, Exception)",跳过本轮,,涉及中断或取消，检查取消传播以及任务回收
+app/db/snowflake_source.py,37,_drain_task,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/db/snowflake_source.py,102,SnowflakeConnection.connect,except,ImportError,抛出或转译,ImportError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,139,SnowflakeConnection.connect,except,asyncio.CancelledError,抛出或转译、设状态或默认值、等待异步操作,"_drain_task, create_task, to_thread",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,145,SnowflakeConnection.connect,except,Exception,抛出或转译,"ConnectionError, type",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,174,SnowflakeConnection._run_driver,except,asyncio.CancelledError,抛出或转译、设状态或默认值、等待异步操作,"_drain_task, create_task, on_cancel",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,194,SnowflakeConnection._submit_query,except,BaseException,抛出或转译、清理或回滚,"close, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,195,SnowflakeConnection._submit_query,suppress,Exception,清理或回滚,close,核对清理失败时的资源释放与原始错误保留
+app/db/snowflake_source.py,228,SnowflakeConnection._cancel_or_retire,except,asyncio.CancelledError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,230,SnowflakeConnection._cancel_or_retire,except,Exception,抛出或转译、设状态或默认值、等待异步操作、清理或回滚,"ConnectionError, close, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,232,SnowflakeConnection._cancel_or_retire,suppress,Exception,等待异步操作、清理或回滚,close,核对清理失败时的资源释放与原始错误保留
+app/db/snowflake_source.py,242,SnowflakeConnection._cancel_abandoned_submission,except,Exception,空语句,,废弃请求取消失败后仍关闭游标，取消未确认时连接应退役，实库另验
+app/db/snowflake_source.py,272,SnowflakeConnection._execute_query,except,asyncio.CancelledError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,274,SnowflakeConnection._execute_query,except,Exception,抛出或转译,"ConnectionError, type",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,304,SnowflakeConnection._execute_query,except,asyncio.CancelledError,抛出或转译、等待异步操作,"_cancel_or_retire, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,305,SnowflakeConnection._execute_query,suppress,Exception,等待异步操作,_cancel_or_retire,明确忽略该作用域的异常，核对是否限于可选分支
+app/db/snowflake_source.py,308,SnowflakeConnection._execute_query,except,TimeoutError,抛出或转译、等待异步操作,"TimeoutError, _cancel_or_retire",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,311,SnowflakeConnection._execute_query,except,ConnectionError,抛出或转译,TimeoutError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,316,SnowflakeConnection._execute_query,except,Exception,抛出或转译,"ConnectionError, type",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/snowflake_source.py,447,SnowflakeConnection.close,except,asyncio.CancelledError,抛出或转译、等待异步操作,_drain_task,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/starrocks_source.py,65,StarRocksConnection.connect,except,aiomysql.Error,抛出或转译,ConnectionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/starrocks_source.py,72,StarRocksConnection.connect,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/starrocks_source.py,82,StarRocksConnection._cancel_query,suppress,"aiomysql.Error, TimeoutError, OSError",等待异步操作,"connect, cursor, execute, timeout",明确忽略该作用域的异常，核对是否限于可选分支
+app/db/starrocks_source.py,104,StarRocksConnection._request,except,"(TimeoutError, asyncio.CancelledError)",抛出或转译、设状态或默认值、等待异步操作、清理或回滚,"_cancel_query, close, thread_id",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/starrocks_source.py,112,StarRocksConnection._request,except,aiomysql.Error,抛出或转译,ConnectionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/tenant_profiles.py,52,load_tenant_query_profiles,except,BaseException,抛出或转译、等待异步操作,"RuntimeError, close_tenant_query_profiles, isinstance",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/trino_source.py,73,TrinoConnection.connect,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/trino_source.py,111,TrinoConnection._read_page,except,"(ValueError, RecursionError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/trino_source.py,151,TrinoConnection._request,except,"(httpx.HTTPError, KeyError, TypeError)",抛出或转译,ConnectionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/db/trino_source.py,155,TrinoConnection._request,suppress,"httpx.HTTPError, TimeoutError",空语句,"stream, timeout",取消请求仅需进入并退出 HTTP 流上下文，无需响应体
+app/evaluation/acceptance_sql.py,125,evaluate_sql,except,IncompleteCompletionError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/acceptance_sql.py,141,evaluate_sql,except,EvaluationQueryError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/artifacts.py,41,_check_depth,except,StopIteration,跳过本轮,pop,限定异常分支，复核调用端的预期回退
+app/evaluation/artifacts.py,74,parse_json,except,RecursionError,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/capacity_acceptance.py,239,_validate_result,except,ValueError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/capacity_acceptance.py,277,_observe,except,CapacityProbeError,设状态或默认值,str,限定异常分支，复核调用端的预期回退
+app/evaluation/capacity_acceptance.py,279,_observe,except,"(TimeoutError, httpx.TimeoutException)",设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/capacity_acceptance.py,281,_observe,except,httpx.HTTPError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/capacity_acceptance.py,285,_observe,except,ValueError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/capacity_acceptance.py,420,_preflight,except,CapacityProbeError,返回,str,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/capacity_acceptance.py,422,_preflight,except,"(ValueError, TimeoutError, httpx.HTTPError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/contract_suite.py,111,validate_suite,except,EvaluationQueryError,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/contract_suite.py,147,_predictions,except,OverflowError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/contract_suite.py,164,_rejection,except,IncompleteCompletionError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/contract_suite.py,195,evaluate_suite,except,EvaluationQueryError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/embedding_rankings.py,200,measure_rankings,except,Exception,执行处理逻辑,"getattr, type",宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/embedding_rankings.py,211,measure_rankings,except,Exception,执行处理逻辑,"getattr, type",宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/embedding_runtime.py,43,write_atomic,except,PermissionError,抛出或转译,"getattr, sleep",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/embedding_runtime.py,71,validate_vector,except,"(ValueError, OverflowError)",抛出或转译,MeasurementError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/embedding_runtime.py,272,_write_failure,except,Exception,空语句,,失败归档读取异常仍保留上层失败，可能缺失计量
+app/evaluation/embedding_runtime.py,288,_write_failure,except,Exception,空语句,,失败状态回写失败不能覆盖原始故障，需复核磁盘
+app/evaluation/embedding_runtime.py,319,supervise,except,OSError,返回,_write_failure,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/embedding_runtime.py,323,supervise,except,"(subprocess.TimeoutExpired, KeyboardInterrupt)",返回,"_write_failure, kill, wait",有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/embedding_runtime.py,327,supervise,except,subprocess.TimeoutExpired,返回,_write_failure,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/embedding_runtime.py,337,supervise,except,Exception,空语句,,失败报告损坏时继续走监督失败分支
+app/evaluation/embedding_runtime.py,342,supervise,except,MeasurementError,返回,_write_failure,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/embedding_runtime.py,346,supervise,except,Exception,返回,_write_failure,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/embedding_runtime.py,437,worker,except,BaseException,抛出或转译、设状态或默认值,"_write_failure, failure_code, write_atomic",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/metric_acceptance.py,133,_response,except,"(TimeoutError, httpx.HTTPError)",抛出或转译,MetricCheckError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/metric_acceptance.py,138,_response,except,MetricCheckError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/metric_acceptance.py,140,_response,except,ValueError,抛出或转译,MetricCheckError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/metric_acceptance.py,267,_verify_cases,except,MetricCheckError,返回,"str, update",有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/metric_acceptance.py,271,_verify_cases,except,ValueError,执行处理逻辑,update,限定异常分支，复核调用端的预期回退
+app/evaluation/metric_acceptance.py,283,_mcp_tool,except,Exception,抛出或转译,MetricCheckError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/metric_acceptance.py,333,_verify_mcp,except,MetricCheckError,执行处理逻辑,"append, str",限定异常分支，复核调用端的预期回退
+app/evaluation/metric_acceptance.py,335,_verify_mcp,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/metric_acceptance.py,358,verify_metric_acceptance,except,MetricCheckError,返回,"append, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/metric_acceptance.py,366,verify_metric_acceptance,except,MetricCheckError,执行处理逻辑,"append, str",限定异常分支，复核调用端的预期回退
+app/evaluation/model_batch.py,49,runtime_versions,except,PackageNotFoundError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/model_batch.py,128,validate,except,"(KeyError, TypeError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/model_runtime.py,34,ControlledRouter._call_provider,except,Exception,抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/model_runtime.py,134,run_batch,except,TimeoutError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/model_runtime.py,136,run_batch,except,asyncio.CancelledError,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/model_runtime.py,140,run_batch,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/nl2sql_runtime.py,40,artifact_bytes,except,FileNotFoundError,跳过本轮,,限定异常分支，复核调用端的预期回退
+app/evaluation/nl2sql_runtime.py,105,CallJournal.publish,except,"(OSError, ValueError)",抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/nl2sql_runtime.py,142,ControlledRouter._call_provider,except,BaseException,抛出或转译、设状态或默认值,"RuntimeError, error_code, isinstance, perf_counter, update",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/nl2sql_runtime.py,286,run_batch.run_case,except,asyncio.CancelledError,抛出或转译、设状态或默认值,update,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/nl2sql_runtime.py,290,run_batch.run_case,except,TimeoutError,执行处理逻辑,update,限定异常分支，复核调用端的预期回退
+app/evaluation/nl2sql_runtime.py,292,run_batch.run_case,except,Exception,执行处理逻辑,update,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/plan_capture.py,68,_request,except,"(TimeoutError, httpx.TimeoutException)",抛出或转译,CaptureRequestError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/plan_capture.py,70,_request,except,httpx.HTTPError,抛出或转译,CaptureRequestError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/plan_capture.py,74,_request,except,ValueError,抛出或转译,CaptureRequestError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/plan_capture.py,144,capture_query_plans,except,CaptureRequestError,返回、设状态或默认值,str,有返回路径，核对错误返回、空结果与正常结果的区分
+app/evaluation/plan_capture.py,182,capture_query_plans,except,CaptureRequestError,设状态或默认值,str,限定异常分支，复核调用端的预期回退
+app/evaluation/plan_capture.py,184,capture_query_plans,except,ValueError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/evaluation/plan_capture.py,193,capture_query_plans,except,ValueError,设状态或默认值,"dumps, len",限定异常分支，复核调用端的预期回退
+app/evaluation/predictions.py,59,fingerprint,except,"(TypeError, ValueError, OverflowError, RecursionError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/scale_probe.py,74,current_rss_bytes,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/scale_probe.py,103,directory_bytes,except,OSError,跳过本轮,,限定异常分支，复核调用端的预期回退
+app/evaluation/scale_probe.py,281,measure_level.one,except,asyncio.CancelledError,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/scale_probe.py,284,measure_level.one,except,Exception,设状态或默认值,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/evaluation/scale_probe.py,284,measure_level.one,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/evaluation/sqlite_query.py,34,execute_query,except,ValueError,抛出或转译,"EvaluationQueryError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/evaluation/sqlite_query.py,47,execute_query,except,sqlite3.Error,抛出或转译、设状态或默认值,"EvaluationQueryError, monotonic, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/direct_sql.py,50,direct_read_limits,except,Exception,抛出或转译,DirectSQLPermissionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,81,MySQLCoordinator.initialize,except,CoordinationUnavailableError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,83,MySQLCoordinator.initialize,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,102,MySQLCoordinator._release,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,118,MySQLCoordinator._watch_ownership,except,TimeoutError,空语句,,等待停止信号超时后继续检查租约所有权
+app/harness/mysql_coordination.py,124,MySQLCoordinator._watch_ownership,except,Exception,返回,"get_running_loop, reschedule",宽泛捕获，核对故障是否仍可观测及回退边界
+app/harness/mysql_coordination.py,155,MySQLCoordinator._watched_lease,except,asyncio.CancelledError,设状态或默认值,,涉及中断或取消，检查取消传播以及任务回收
+app/harness/mysql_coordination.py,160,MySQLCoordinator._watched_lease,except,TimeoutError,抛出或转译,"CoordinationUnavailableError, expired",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,171,MySQLCoordinator._joined_release,except,asyncio.CancelledError,设状态或默认值,,涉及中断或取消，检查取消传播以及任务回收
+app/harness/mysql_coordination.py,173,MySQLCoordinator._joined_release,except,Exception,中断循环,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/harness/mysql_coordination.py,177,MySQLCoordinator._joined_release,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,191,MySQLCoordinator.query,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,223,MySQLCoordinator.query,except,BaseException,抛出或转译、设状态或默认值、清理或回滚,"CoordinationUnavailableError, close, isinstance",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_coordination.py,241,MySQLCoordinator.query,except,Exception,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_rate_limit.py,44,MySQLProviderRateLimit.initialize,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_rate_limit.py,102,MySQLProviderRateLimit.reserve,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_rate_limit.py,106,MySQLProviderRateLimit.reserve,except,"(QueryCapacityError, CoordinationUnavailableError)",抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/mysql_rate_limit.py,108,MySQLProviderRateLimit.reserve,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/plan_loader.py,45,PlanLoader.load,except,yaml.YAMLError,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/runner.py,222,WorkflowRunner._run,except,"(QueryCapacityError, CoordinationUnavailableError)",抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/runner.py,224,WorkflowRunner._run,except,Exception,设状态或默认值,"Evaluation, isinstance, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/harness/runner.py,288,WorkflowRunner._run,except,"(QueryCapacityError, CoordinationUnavailableError)",抛出或转译、设状态或默认值、等待异步操作,"append, finish, locals, now",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/runner.py,295,WorkflowRunner._run,except,asyncio.CancelledError,抛出或转译、设状态或默认值、等待异步操作,"append, finish, locals, now",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/runner.py,390,WorkflowRunner._check_syntax_valid,except,Exception,返回,MetricResult,宽泛捕获，核对故障是否仍可观测及回退边界
+app/harness/shared_model_stream.py,27,leased_stream.produce,except,BaseException,等待异步操作,"done, isinstance, put, set_exception",涉及中断或取消，检查取消传播以及任务回收
+app/harness/shared_model_stream.py,43,leased_stream.close,except,asyncio.CancelledError,设状态或默认值,,涉及中断或取消，检查取消传播以及任务回收
+app/harness/shared_model_stream.py,51,leased_stream,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/shared_model_stream.py,68,leased_stream.OwnedStream.__anext__,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/shared_query_runtime.py,84,shared_query_scope,except,CoordinationBusyError,抛出或转译,QueryCapacityError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/shared_query_runtime.py,99,shared_model_scope,except,CoordinationBusyError,抛出或转译,QueryCapacityError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/skill_manager.py,116,SkillManager._parse_file,except,"(OSError, yaml.YAMLError)",返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/harness/worker_bootstrap.py,164,immutable_worker_lifespan,except,CoordinationBusyError,抛出或转译、等待异步操作,"CoordinationUnavailableError, get_running_loop, sleep",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/worker_bootstrap.py,252,immutable_worker_lifespan.verify,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/worker_release.py,160,WorkerRelease.__init__,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/worker_release.py,183,WorkerRelease.catalog_for,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/worker_release.py,201,WorkerRelease.verify_contents,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/harness/worker_release.py,226,WorkerRelease.verify_metadata,except,Exception,抛出或转译,CoordinationUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/domain_manager.py,95,DomainManager.load_all,except,Exception,执行处理逻辑,getLogger,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/metric_catalog.py,305,load_catalog,except,CatalogError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/metric_catalog.py,307,load_catalog,except,"(OSError, UnicodeError, yaml.YAMLError, RecursionError)",抛出或转译,CatalogError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/metric_catalog.py,328,load_catalog,except,ValueError,抛出或转译,CatalogError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/metricflow_layer.py,490,MetricFlowEngine.validate_metric_sql,except,ImportError,空语句,,缺 SQLGlot 时跳过附加语法检查，独立于指标目录主路径
+app/knowledge/metricflow_layer.py,492,MetricFlowEngine.validate_metric_sql,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/metricflow_layer.py,621,MetricFlowEngine._translate_dialect,except,Exception,空语句,,翻译器出错时再试 SQLGlot
+app/knowledge/metricflow_layer.py,629,MetricFlowEngine._translate_dialect,except,Exception,空语句,,两种翻译都失败后返回原语句，目标方言须另验
+app/knowledge/retrieval/bm25_index.py,35,模块顶层,except,ImportError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/bm25_index.py,36,模块顶层,type: ignore,assignment,静态检查豁免,,可选依赖导入失败时设为空，核对调用前能力检测
+app/knowledge/retrieval/bm25_index.py,434,BM25Index.connect,except,sqlite3.OperationalError,执行处理逻辑,"execute, suppress",限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/bm25_index.py,436,BM25Index.connect,suppress,sqlite3.OperationalError,执行处理逻辑,execute,明确忽略该作用域的异常，核对是否限于可选分支
+app/knowledge/retrieval/bm25_index.py,643,BM25Index.search,except,sqlite3.OperationalError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/knowledge/retrieval/bm25_index.py,656,BM25Index.search,except,"(json.JSONDecodeError, TypeError)",设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/bm25_index.py,703,BM25Index.delete_by_field,except,sqlite3.OperationalError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/knowledge/retrieval/bm25_index.py,798,BM25Index.count,except,sqlite3.OperationalError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/knowledge/retrieval/document_store.py,289,_parse_json_list,except,"(json.JSONDecodeError, TypeError)",空语句,,损坏或非列表元数据按空列表读取，标签可能缺失
+app/knowledge/retrieval/embedding.py,31,模块顶层,except,ImportError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/embedding.py,32,模块顶层,type: ignore,"misc, assignment",静态检查豁免,,可选 SDK 导入失败时设为空，需区分模拟和外部服务
+app/knowledge/retrieval/embedding.py,219,BGEEmbeddingProvider._load_model,except,ImportError,抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/embedding.py,319,OllamaEmbeddingProvider._embed_one,except,httpx.ConnectError,抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/embedding.py,324,OllamaEmbeddingProvider._embed_one,except,httpx.HTTPStatusError,抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/embedding.py,341,OllamaEmbeddingProvider._embed_one,except,"(ValueError, OverflowError)",抛出或转译,RuntimeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/embedding.py,367,OllamaEmbeddingProvider.embed,except,BaseException,抛出或转译、等待异步操作、清理或回滚,"cancel, gather",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/index_sync.py,59,replace_records,except,Exception,抛出或转译,restore_records,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/lancedb_store.py,46,模块顶层,except,ImportError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/lancedb_store.py,47,模块顶层,type: ignore,assignment,静态检查豁免,,可选依赖导入失败时设为空，核对调用前能力检测
+app/knowledge/retrieval/lancedb_store.py,252,LanceDBStore._check_manifest,except,"(OSError, ValueError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/lancedb_store.py,271,LanceDBStore._adopt_empty_index,except,Exception,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/lancedb_store.py,295,LanceDBStore._adopt_empty_index,except,FileExistsError,执行处理逻辑,_check_manifest,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/lancedb_store.py,347,LanceDBStore._table_vector_dim,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/retrieval/lancedb_store.py,347,LanceDBStore._table_vector_dim,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/knowledge/retrieval/lancedb_store.py,353,LanceDBStore._drop_table_safe,suppress,Exception,执行处理逻辑,drop_table,明确忽略该作用域的异常，核对是否限于可选分支
+app/knowledge/retrieval/lancedb_store.py,366,LanceDBStore._open_or_create,except,Exception,抛出或转译、返回,"Path, ValueError, create_table",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/lancedb_store.py,560,LanceDBStore.list_namespaces,except,Exception,空语句,,不可打开的命名空间跳过，目录不等于存储健康证明
+app/knowledge/retrieval/metric_rag.py,166,_parse_json_list,except,"(json.JSONDecodeError, TypeError)",空语句,,与文档元数据同一回退逻辑，有重复实现
+app/knowledge/retrieval/schema_rag.py,349,SchemaMetadataRAG.pending_replacements,except,"(OSError, ValueError)",跳过本轮,,限定异常分支，复核调用端的预期回退
+app/knowledge/retrieval/schema_rag.py,391,SchemaMetadataRAG._replace_database,except,Exception,抛出或转译、设状态或默认值,"SchemaIndexWriteError, add, restore_database",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/knowledge/retrieval/schema_rag.py,395,SchemaMetadataRAG._replace_database,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/retrieval/schema_rag.py,399,SchemaMetadataRAG._replace_database,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/rule_engine.py,377,_match_pattern,except,re.error,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/knowledge/schema_retriever.py,190,SchemaRetriever.retrieve,except,Exception,设状态或默认值,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/knowledge/schema_retriever.py,412,_resolve_terms,except,"(SqlglotError, RecursionError)",跳过本轮,,限定异常分支，复核调用端的预期回退
+app/knowledge/schema_retriever.py,424,_resolve_terms,except,Exception,跳过本轮,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/learning/pattern_analyzer.py,86,_sql_tokens,except,TokenError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/learning/pattern_analyzer.py,285,PatternAnalyzer.cluster_edits,except,"(ValueError, TypeError)",空语句,,旧时间戳不可解析时继续分析，90 天筛选对坏记录不可靠
+app/learning/query_pair_store.py,122,QueryPairStore._get_embedding_generator,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/learning/query_pair_store.py,172,QueryPairStore.store,except,Exception,空语句,,向量失败仍可存问题与 SQL，不能认为该条可语义检索
+app/learning/query_pair_store.py,300,QueryPairStore.get_embedding_pairs,except,"(json.JSONDecodeError, TypeError)",设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/learning/rule_registry.py,120,LearnedRuleStore._connection,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/learning/rule_registry.py,209,_row_to_rule,except,"(TypeError, ValueError)",设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/learning/rule_registry.py,300,LearnedRuleRegistry.record_review,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/learning/rule_registry.py,315,LearnedRuleRegistry.approved_rules,except,Exception,设状态或默认值,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/learning/rule_registry.py,342,LearnedRuleRegistry.match,except,re.error,执行处理逻辑,"append, lower",限定异常分支，复核调用端的预期回退
+app/llm/factory.py,101,_read_agent_provider,except,OSError,返回,RouterConfig,有返回路径，核对错误返回、空结果与正常结果的区分
+app/llm/factory.py,329,apply_llm_settings,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/llm/factory.py,329,apply_llm_settings,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/llm/responses.py,21,normalize_completion,except,Exception,抛出或转译,TypeError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,51,模块顶层,except,ImportError,设状态或默认值,,限定异常分支，复核调用端的预期回退
+app/llm/router.py,52,模块顶层,type: ignore,assignment,静态检查豁免,,可选依赖导入失败时设为空，核对调用前能力检测
+app/llm/router.py,531,LiteLLMRouter._route_with_fallback,except,_RetryableError,跳过本轮、设状态或默认值、等待异步操作,"max, min, monotonic, record, sleep",限定异常分支，复核调用端的预期回退
+app/llm/router.py,543,LiteLLMRouter._route_with_fallback,except,Exception,抛出或转译,record,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,682,LiteLLMRouter._locally_limited_call,except,TimeoutError,抛出或转译,ProviderTimeoutError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,703,LiteLLMRouter._locally_limited_call.guarded_stream,suppress,Exception,等待异步操作、清理或回滚,aclose,核对清理失败时的资源释放与原始错误保留
+app/llm/router.py,753,LiteLLMRouter._observed_call.observed_stream,suppress,Exception,等待异步操作、清理或回滚,aclose,核对清理失败时的资源释放与原始错误保留
+app/llm/router.py,863,LiteLLMRouter._call_provider,except,Exception,抛出或转译,observe_response,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,875,LiteLLMRouter._call_provider,except,litellm.exceptions.RateLimitError,抛出或转译,RateLimitError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,877,LiteLLMRouter._call_provider,except,litellm.exceptions.Timeout,抛出或转译,ProviderTimeoutError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,879,LiteLLMRouter._call_provider,except,litellm.exceptions.APIConnectionError,抛出或转译,"ProviderConnectionError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,881,LiteLLMRouter._call_provider,except,litellm.exceptions.ServiceUnavailableError,抛出或转译,"ProviderServerError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,883,LiteLLMRouter._call_provider,except,litellm.exceptions.InternalServerError,抛出或转译,"ProviderServerError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,887,LiteLLMRouter._call_provider,except,litellm.exceptions.APIError,抛出或转译,"ProviderServerError, hasattr, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,892,LiteLLMRouter._call_provider,except,TimeoutError,抛出或转译,ProviderTimeoutError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,894,LiteLLMRouter._call_provider,except,Exception,抛出或转译、设状态或默认值,"ProviderConnectionError, any, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,935,LiteLLMRouter._call_tenant_provider,except,ValueError,抛出或转译,ProviderConfigurationError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,937,LiteLLMRouter._call_tenant_provider,except,OSError,抛出或转译,ProviderConnectionError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,968,LiteLLMRouter._call_tenant_provider,except,BaseException,抛出或转译、等待异步操作、清理或回滚,"ProviderConfigurationError, ProviderConnectionError, ProviderServerError, ProviderTimeoutError, RateLimitError, close, isinstance, observe_response",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,1030,LiteLLMRouter._stream_to_events,except,Exception,抛出或转译,observe_response,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/router.py,1035,LiteLLMRouter._stream_to_events,suppress,Exception,等待异步操作、清理或回滚,aclose,核对清理失败时的资源释放与原始错误保留
+app/llm/usage.py,22,_usage_field,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/llm/usage.py,145,observe,except,asyncio.CancelledError,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/usage.py,148,observe,except,GeneratorExit,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/llm/usage.py,151,observe,except,BaseException,抛出或转译、设状态或默认值,"isinstance, observe_response",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/access.py,32,mcp_auth_lifespan,suppress,Exception,等待异步操作,"init_auth_db, wait_for",明确忽略该作用域的异常，核对是否限于可选分支
+app/mcp/access.py,98,OperatorHTTPMiddleware.__call__,except,HTTPException,返回、设状态或默认值、等待异步操作,"JSONResponse, response",宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_client.py,71,MCPClientConnection._serve,except,Exception,记录日志,"ConnectionError, done, set_exception, warning",宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_client.py,92,MCPClientConnection._finish_owner,except,asyncio.CancelledError,抛出或转译、等待异步操作,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/fastmcp_client.py,111,MCPClientConnection.connect,except,TimeoutError,抛出或转译、等待异步操作,"ConnectionError, _finish_owner",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/fastmcp_client.py,114,MCPClientConnection.connect,except,BaseException,抛出或转译、等待异步操作,_finish_owner,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/fastmcp_client.py,139,MCPClientConnection._use_session,except,"(OSError, EndOfStream, BrokenResourceError, ClosedResourceError)",抛出或转译、等待异步操作,"ConnectionError, _finish_owner",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/fastmcp_server.py,188,_register_nl_query.nl_query,except,Exception,返回,query_error,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,234,_register_explain_sql.explain_sql,except,Exception,返回、设状态或默认值,"isinstance, query_error, update",宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,294,_register_translate_sql.translate_sql,except,Exception,返回,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,329,_register_validate_sql.validate_sql,except,KeyError,执行处理逻辑,append,限定异常分支，复核调用端的预期回退
+app/mcp/fastmcp_server.py,331,_register_validate_sql.validate_sql,except,ValueError,执行处理逻辑,append,限定异常分支，复核调用端的预期回退
+app/mcp/fastmcp_server.py,333,_register_validate_sql.validate_sql,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,385,_register_search_schema.search_schema,except,Exception,返回,type,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,421,_register_schema_resource.get_schema,except,Exception,返回,dumps,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,455,_register_domains_resource.get_domains,except,Exception,返回,dumps,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,485,_register_nodes_resource.get_nodes,except,Exception,返回,dumps,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/fastmcp_server.py,518,_register_workflows_resource.get_workflows,except,Exception,返回,dumps,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/local_catalog.py,49,check_dependencies,except,RuntimeError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/mcp/metric_tools.py,20,require_metric_operator,except,RuntimeError,抛出或转译、返回,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/metric_tools.py,41,register_metric_tools.list_metrics,except,Exception,返回,query_error,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/metric_tools.py,74,register_metric_tools.metric_query,except,Exception,返回,query_error,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/registry.py,60,MCPServerRegistry.update_health,type: ignore,未指定具体规则,静态检查豁免,,MCP 服务器状态直接赋值，缺少更精确约束
+app/mcp/servers/learning_server.py,242,handle_get_evolution_stats,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/subagent_tools.py,23,_operator,except,RuntimeError,抛出或转译,HTTPException,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/mcp/subagent_tools.py,38,register_subagent_tools.list_scoped,except,Exception,返回,query_error,宽泛捕获，核对故障是否仍可观测及回退边界
+app/mcp/subagent_tools.py,58,register_subagent_tools.query_scoped,except,Exception,返回,query_error,宽泛捕获，核对故障是否仍可观测及回退边界
+app/models/workflow.py,194,WorkflowTrace.persist,except,OSError,设状态或默认值,"getLogger, type",限定异常分支，复核调用端的预期回退
+app/nodes/_template.py,46,MyCustomNode.execute,noqa,F841,静态检查豁免,,扩展模板示例保留配置局部变量
+app/nodes/agentic.py,123,AgenticNode._init_session,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/agentic.py,149,AgenticNode._init_tool_registry,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/agentic.py,162,AgenticNode._init_permission_manager,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/agentic.py,174,AgenticNode._init_skill_manager,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/agentic.py,184,AgenticNode._init_action_history,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/agentic.py,194,AgenticNode._init_compactor,except,ImportError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/candidate_review.py,54,CandidateReviewNode.execute,except,"(CoordinationUnavailableError, QueryCapacityError)",抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/nodes/candidate_review.py,56,CandidateReviewNode.execute,except,Exception,返回,_outcome,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/dialect_translate.py,134,DialectTranslateNode.execute,except,ValueError,返回,"DialectTranslateOutput, NodeOutput, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/dialect_translate.py,147,DialectTranslateNode.execute,except,Exception,返回,"DialectTranslateOutput, NodeOutput, type",宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/dialect_translate.py,279,_auto_detect_dialect,except,"(ImportError, Exception)",空语句,,方言识别失败后走默认规则，结果仍须目标引擎验证
+app/nodes/execute_sql.py,242,SQLReadExecutor._execute_locked,except,SchemaSourceChangedError,返回,"NodeOutput, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/execute_sql.py,244,SQLReadExecutor._execute_locked,except,DuckDBSourceScopeError,返回,"NodeOutput, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/execute_sql.py,246,SQLReadExecutor._execute_locked,except,Exception,返回,NodeOutput,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/execute_sql.py,267,SQLReadExecutor._is_write_statement,except,ValueError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/execute_sql.py,290,SQLReadExecutor._execute_bounded,except,"(TimeoutError, asyncio.CancelledError)",抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/nodes/execute_sql.py,454,SQLReadExecutor._execute_aiomysql,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/nodes/execute_sql.py,460,SQLReadExecutor._execute_aiomysql,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/nodes/execute_sql.py,664,ExecuteSQLNode.execute,except,DirectSQLPermissionError,返回,NodeOutput,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/explain_plan.py,206,ExplainPlanNode.execute,except,DirectSQLPermissionError,返回,NodeOutput,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/explain_plan.py,210,ExplainPlanNode.execute,except,Exception,返回,"NodeOutput, type",宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/explain_plan.py,262,ExplainPlanNode._llm_interpret,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/explain_plan.py,353,_parse_llm_json,except,"(json.JSONDecodeError, TypeError, AttributeError)",返回,strip,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/format_sql.py,126,FormatSQLNode.execute,except,Exception,返回,"FormatSQLOutput, NodeOutput, type",宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/generate_sql.py,281,GenerateSQLNode.execute,except,"(QueryCapacityError, CoordinationUnavailableError)",抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/nodes/generate_sql.py,283,GenerateSQLNode.execute,except,Exception,返回,NodeOutput,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/hybrid_search.py,246,HybridSearchNode.execute,except,Exception,设状态或默认值,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/hybrid_search.py,260,HybridSearchNode.execute,except,Exception,设状态或默认值,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/hybrid_search.py,281,HybridSearchNode.execute,except,Exception,设状态或默认值,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/metric_resolve.py,198,MetricResolveNode.execute,except,KeyError,返回,"MetricResolveOutput, NodeOutput, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/metric_resolve.py,207,MetricResolveNode.execute,except,ValueError,返回,"MetricResolveOutput, NodeOutput, str",有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/metric_resolve.py,216,MetricResolveNode.execute,except,Exception,返回,"MetricResolveOutput, NodeOutput",宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/metric_resolve.py,259,MetricResolveNode._resolve_catalog,except,ValueError,返回,NodeOutput,有返回路径，核对错误返回、空结果与正常结果的区分
+app/nodes/parse_nl.py,86,ParseNLNode.execute,except,Exception,返回,NodeOutput,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/respond.py,171,RespondNode._llm_response,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/schema_linking.py,346,SchemaLinkingNode.execute,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/nodes/schema_linking.py,510,_tokenize_zh,except,ImportError,空语句,,缺 jieba 时按分隔符切分，词边界质量可能下降
+app/nodes/validate_sql.py,104,ValidateSQLNode.execute,except,Exception,返回,NodeOutput,宽泛捕获，核对故障是否仍可观测及回退边界
+app/rag/engine.py,207,_build_rag_engine,except,BaseException,抛出或转译、等待异步操作、清理或回滚,"aclose, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/rag/engine.py,208,_build_rag_engine,suppress,Exception,等待异步操作、清理或回滚,aclose,核对清理失败时的资源释放与原始错误保留
+app/rag/engine.py,235,_open_rag_engine,except,ValueError,设状态或默认值、记录日志,"FusionWeights, warning",记录错误或告警，核对继续执行的数据完整性
+app/rag/engine.py,315,_open_rag_engine,except,BaseException,抛出或转译、清理或回滚,"close, suppress",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/rag/engine.py,317,_open_rag_engine,suppress,Exception,清理或回滚,close,核对清理失败时的资源释放与原始错误保留
+app/rag/engine.py,319,_open_rag_engine,suppress,Exception,清理或回滚,close,核对清理失败时的资源释放与原始错误保留
+app/rag/engine.py,339,_index_all_connected_schemas,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/rag/engine.py,361,_index_all_glossary_terms,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/rag/index_refresher.py,135,IndexRefresher._rebuild_schema_index,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/rag/index_refresher.py,151,IndexRefresher.schedule_refresh,except,RuntimeError,返回,,有返回路径，核对错误返回、空结果与正常结果的区分
+app/rag/index_refresher.py,157,IndexRefresher.schedule_refresh._periodic,suppress,Exception,等待异步操作,refresh_all,明确忽略该作用域的异常，核对是否限于可选分支
+app/recovery.py,84,snapshot_sqlite,except,sqlite3.Error,抛出或转译,"RecoveryError, type",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/security/crypto.py,70,decrypt_secret,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/security/crypto.py,70,decrypt_secret,noqa,BLE001,静态检查豁免,,已在同一位置列出捕获效果，需确认降级是否遮掩失败
+app/security/sql_policy.py,75,require_read_query,except,"(sqlglot.errors.SqlglotError, ValueError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/domain_catalog.py,86,TenantDomainCatalog._locked_domain,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/mysql_store.py,613,MySQLStore.edit_setting,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/mysql_store.py,1197,init_db,except,BaseException,抛出或转译、等待异步操作、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/mysql_store.py,1222,_ensure_database,except,Exception,记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/storage/shared_sessions.py,89,MySQLSessionStore.initialize,except,SessionStoreUnavailableError,抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,91,MySQLSessionStore.initialize,except,Exception,抛出或转译,SessionStoreUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,115,MySQLSessionStore._encode,except,"(TypeError, ValueError)",抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,135,MySQLSessionStore.get,except,Exception,抛出或转译,SessionStoreUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,203,MySQLSessionStore.put,except,BaseException,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,207,MySQLSessionStore.put,except,"(SessionConflictError, SessionCapacityError, SessionStoreUnavailableError)",抛出或转译,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/storage/shared_sessions.py,209,MySQLSessionStore.put,except,Exception,抛出或转译,SessionStoreUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/subagent/instance.py,104,SubagentInstance.initialize,except,Exception,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/subagent/instance.py,160,SubagentInstance.query,except,Exception,返回、设状态或默认值,"SubagentResult, perf_counter, round, str",宽泛捕获，核对故障是否仍可观测及回退边界
+app/subagent/manager.py,70,SubagentManager.unregister,except,RuntimeError,空语句,,同步注销且无事件循环时不能安排 deactivate，生命周期另需关闭
+app/subagent/manager.py,157,SubagentManager.load_configs,except,Exception,空语句,,跳过解析异常的实例配置，运维应核对实际注册名单
+app/subagent/workflow.py,63,scoped_query,except,KeyError,抛出或转译,LookupError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/history_store.py,123,PlanHistoryStore.__init__,except,Exception,抛出或转译、清理或回滚,close,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/metric_runtime.py,23,metric_catalog_view,except,KeyError,抛出或转译,QueryPlanError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/metric_runtime.py,27,metric_catalog_view,except,CatalogError,抛出或转译,"QueryPlanError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/metric_runtime.py,79,metric_selection,except,KeyError,抛出或转译,QueryPlanError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/metric_runtime.py,87,metric_selection,except,CatalogError,抛出或转译,"QueryPlanError, str",有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/plan_runtime.py,98,plan_blocker,except,"(CatalogError, CoordinationUnavailableError)",返回,str,有返回路径，核对错误返回、空结果与正常结果的区分
+app/workflow/plan_runtime.py,195,_rag_backends,except,RuntimeError,执行处理逻辑,append,限定异常分支，复核调用端的预期回退
+app/workflow/plan_runtime.py,197,_rag_backends,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selection.py,186,record_decision,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selection.py,191,record_decision,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selector.py,340,PlanSelector._select_by_history,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selector.py,410,PlanSelector._select_by_llm,except,Exception,返回,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selector.py,429,PlanSelector._build_llm_prompt,except,Exception,设状态或默认值,,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/plan_selector.py,557,PlanSelector._available_plans,except,Exception,空语句,,模板枚举失败回退默认计划，请求入口仍需真实计划文件
+app/workflow/query_audit.py,46,finish_audit,except,Exception,返回、记录日志,warning,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/query_domain.py,30,resolve_query_domain,except,Exception,抛出或转译,QueryDomainUnavailableError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/query_service.py,139,_resolve_plan,suppress,CatalogError,执行处理逻辑,configured_metric_catalog,明确忽略该作用域的异常，核对是否限于可选分支
+app/workflow/query_service.py,149,_resolve_plan,except,"(OSError, ValueError)",抛出或转译,QueryPlanError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/query_service.py,285,run_query,except,asyncio.CancelledError,抛出或转译、设状态或默认值,,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/query_service.py,377,_run_query,except,RuntimeError,设状态或默认值,"SchemaRetriever, append",限定异常分支，复核调用端的预期回退
+app/workflow/query_service.py,416,_run_query,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界
+app/workflow/query_service.py,443,_run_query,except,Exception,抛出或转译,ValueError,有错误传播路径。检查对外错误映射和敏感字段隐藏
+app/workflow/query_service.py,703,_run_query,except,Exception,执行处理逻辑,append,宽泛捕获，核对故障是否仍可观测及回退边界

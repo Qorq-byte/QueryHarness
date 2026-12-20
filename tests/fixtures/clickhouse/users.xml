@@ -3,6 +3,7 @@
         <default><max_threads>2</max_threads></default>
         <acceptance_reader>
             <readonly>1</readonly>
+            <replace_running_query>1</replace_running_query>
             <max_execution_time>10</max_execution_time>
             <cancel_http_readonly_queries_on_client_close>1</cancel_http_readonly_queries_on_client_close>
             <max_threads>2</max_threads>

@@ -206,7 +206,7 @@ class TestAnalyze:
             collector.collect(
                 session_id=f"s{i}",
                 query_id=f"q{i}",
-                nl_input=f"query {i}",
+                nl_input="List active orders" if i % 2 else "list   ACTIVE orders",
                 sql_generated="SELECT * FROM orders",
                 sql_final="SELECT * FROM orders WHERE status != 'cancelled'",
                 domain_id="ecommerce",
@@ -273,3 +273,55 @@ class TestSerialize:
         assert restored[0].rule_id == "cr_001"
         assert restored[0].occurrence_count == 3
         assert restored[0].supporting_query_ids == ["a", "b"]
+
+
+def test_spacing_comments_and_final_semicolon_are_not_edits():
+    original = (
+        "-- 订单\nSELECT o.name, SUM(o.total) FROM orders o\n"
+        "WHERE o.id > 0 /* ignore me */ GROUP BY o.name ORDER BY o.name;"
+    )
+    edited = (
+        "select o . name,sum ( o.total ) from orders o where o.id>0 "
+        "group\nby o.name order by o.name -- changed comment"
+    )
+    assert _parse_diff_operations(original, edited) == []
+
+
+def test_literal_and_quoted_identifier_preserve_comment_markers():
+    literal = "'it''s  -- WHERE /* x=1 */ == form'"
+    base = 'SELECT "id--label" FROM notes'
+    sql = f"{base} /* real comment */ WHERE note={literal} -- end"
+    [op] = _parse_diff_operations(base, sql)
+    assert op == {
+        "type": "add", "keyword": "WHERE", "column": "note",
+        "raw_text": f"WHERE note = {literal}",
+    }
+    changes = _parse_diff_operations(sql, sql.replace("/* x=1 */", "/* x=2 */"))
+    assert [edit["raw_text"] for edit in changes] == [literal, literal.replace("1", "2")]
+    assert all("column" not in edit for edit in changes)
+
+
+def test_order_by_is_not_a_filter():
+    [op] = _parse_diff_operations("SELECT id FROM t", "SELECT id FROM t\nORDER BY id")
+    assert op == {"type": "add", "keyword": "ORDER_BY", "raw_text": "ORDER BY id"}
+
+
+@pytest.mark.parametrize("tail", [";111", " WHERE id==1", " WHERE note = 'unterminated"])
+def test_invalid_tail_is_not_learned(tail):
+    assert _parse_diff_operations("SELECT 1", "SELECT 1" + tail) == []
+
+
+def test_added_condition_with_repeated_column_is_a_single_edit():
+    prefix = "SELECT id FROM orders WHERE id > 0"
+    suffix = " AND id < 100 ORDER BY id"
+    [op] = _parse_diff_operations(prefix + suffix, prefix + " AND id <> 42" + suffix)
+    assert op == {"type": "add", "keyword": "AND", "column": "id", "raw_text": "AND id <> 42"}
+
+
+def test_filter_before_existing_first_condition_keeps_its_connective():
+    old = "SELECT id FROM t WHERE id = 1 ORDER BY id"
+    new = old.replace("WHERE", "WHERE id <> 0 AND")
+    [op] = _parse_diff_operations(old, new)
+    assert op == {"type": "add", "keyword": "AND", "column": "id", "raw_text": "AND id <> 0"}
+    [undo] = _parse_diff_operations(new, old)
+    assert undo == {**op, "type": "remove"}

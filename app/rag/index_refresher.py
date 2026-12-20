@@ -135,19 +135,14 @@ class IndexRefresher:
         except Exception:
             return False
 
-    async def refresh_all(self) -> dict[str, bool]:
-        try:
-            from app.db.connections import ConnectionFactory
-
-            infos = ConnectionFactory.list_all()
-            db_ids = [i.db_id for i in infos]
-        except Exception:
-            db_ids = []
+    async def refresh_all(self, *, force: bool = False) -> dict[str, bool]:
+        """Manual refresh bypasses TTL; background runs still skip fresh sources."""
+        from app.db.connections import ConnectionFactory
 
         results: dict[str, bool] = {}
-        for db_id in db_ids:
-            if self.needs_refresh(db_id):
-                results[db_id] = await self.refresh(db_id)
+        for info in ConnectionFactory.list_all():
+            if force or self.needs_refresh(info.db_id):
+                results[info.db_id] = await self.refresh(info.db_id)
         return results
 
     def schedule_refresh(self, interval_minutes: int = 60) -> asyncio.Task[None] | None:

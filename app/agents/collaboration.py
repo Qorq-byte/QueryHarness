@@ -44,6 +44,10 @@ async def run_pipeline(
     This is the default mode for most queries.
     """
     results: list[AgentResult] = []
+    # Reusing a conversation context must not reuse another request's decision.
+    for key in ("sql", "candidates", "validation_report", "execution_result"):
+        context.pop(key, None)
+    context["validation_passed"] = False
 
     # ── Step 1: NL Understanding ───────────────────────────────────
     nl_agent = orchestrator.get_agent("nl_understander")
@@ -86,19 +90,21 @@ async def run_pipeline(
         sql_to_validate = context.get("sql", "")
         r = await val_agent.execute(sql_to_validate, context)
         results.append(r)
-        if r.status == AgentStatus.DONE and isinstance(r.data, dict):
-            context["validation_passed"] = r.data.get("passed", False)
+        if r.status == AgentStatus.DONE and isinstance(r.data, dict) and sql_to_validate:
+            context["validation_passed"] = r.data.get("passed") is True
             context["validation_report"] = r.data.get("report")
     else:
         results.append(_missing_agent("sql_validator"))
 
     # ── Step 5: Tool Execution (if validation passed) ──────────────
     tool_agent = orchestrator.get_agent("tool_executor")
-    if tool_agent is not None and context.get("sql"):
+    if tool_agent is not None and context["validation_passed"] and context.get("sql"):
         r = await tool_agent.execute({"sql": context["sql"]}, context)
         results.append(r)
+        if r.status == AgentStatus.DONE:
+            context["execution_result"] = r.data
     elif tool_agent is not None:
-        results.append(_skip_result("tool_executor", "No SQL to execute"))
+        results.append(_skip_result("tool_executor", "No validated SQL to execute"))
 
     return results
 

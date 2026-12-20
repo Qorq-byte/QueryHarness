@@ -21,11 +21,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.harness.direct_sql import DirectSQLPermissionError, execute_direct_read
+from app.llm.completion import check_completion, response_field
+from app.llm.protocols import CompletionRouter
 from app.llm.router import LiteLLMRouter, RouterConfig
 from app.models.query import PlanAnalysis
 from app.nodes.agentic import AgenticNode
 from app.nodes.base import NodeInput, NodeOutput
-from app.nodes.execute_sql import ExecuteSQLNode as _ExecSQL
+from app.nodes.execute_sql import SQLReadExecutor
 
 # ── Output data class ────────────────────────────────────────────────────
 
@@ -109,17 +112,18 @@ class ExplainPlanNode(AgenticNode):
         - ``plan_recommendations`` — list of optimization suggestion strings.
     """
 
+    required_tools = ("execute_explain",)
     name = "explain_plan"
     description = "Execute EXPLAIN on SQL and provide LLM-based interpretation"
 
-    def __init__(self, router: LiteLLMRouter | None = None) -> None:
+    def __init__(self, router: CompletionRouter | None = None) -> None:
         super().__init__()
         self._router = router
 
     # ── Lazy accessor ────────────────────────────────────────────────
 
     @property
-    def router(self) -> LiteLLMRouter:
+    def router(self) -> CompletionRouter:
         if self._router is None:
             self._router = LiteLLMRouter(RouterConfig(providers={}), mock_mode=True)
         return self._router
@@ -148,12 +152,19 @@ class ExplainPlanNode(AgenticNode):
 
         try:
             # ── Step 1: Execute EXPLAIN ──────────────────────────────
-            raw_explain = _ExecSQL._execute_explain(conn, sql)
+            read = await execute_direct_read(
+                sql, connection=conn, db_id=input.context.get("db_id", ""),
+                max_rows=input.config.get("max_rows"), timeout_ms=input.config.get("timeout_ms"),
+                schema=input.context.get("schema"), explain=True,
+            )
+            if read.errors:
+                return read
+            raw_explain = read.result
 
             # ── Step 2: Parse into PlanAnalysis ──────────────────────
-            plan_analysis = _ExecSQL._parse_explain_output(raw_explain)
+            plan_analysis = SQLReadExecutor._parse_explain_output(raw_explain)
             # Also run static analysis on the SQL text
-            static = _ExecSQL._static_plan_analysis(sql)
+            static = SQLReadExecutor._static_plan_analysis(sql)
             plan_analysis = _merge_plan_analyses(plan_analysis, static)
 
             # ── Step 3: LLM interpretation (optional) ────────────────
@@ -192,6 +203,10 @@ class ExplainPlanNode(AgenticNode):
                 },
             )
 
+        except DirectSQLPermissionError:
+            return NodeOutput(
+                errors=["EXPLAIN permission not granted"], metadata={"status": "blocked"}
+            )
         except Exception as exc:
             return NodeOutput(
                 result=None,
@@ -239,6 +254,9 @@ class ExplainPlanNode(AgenticNode):
                 temperature=0.3,
                 n=1,
             )
+            choices = response_field(response, "choices")
+            if choices:
+                check_completion(choices[0])
             content = _extract_response_text(response)
             return _parse_llm_json(content)
         except Exception:

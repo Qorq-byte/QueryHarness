@@ -176,3 +176,26 @@ async def test_tenant_mysql_migration_recovers_preupgrade_snapshot(service):
         await restored.init_tables()
         assert (await restored.get_setting("llm"))["default_model"] == "legacy"
         assert (await restored.get_rules("sales"))[0]["description"] == "Legacy rule"
+
+
+async def test_tenant_mysql_migration_serializes_term_updates_without_unique_index(service):
+    async with tenant_store(service) as store:
+        await store.init_tables()
+        await store.save_domain({"name": "sales"})
+        item = {
+            "term": "Revenue",
+            "table": "orders",
+            "expression": "sum(total)",
+            "condition": "paid = 1",
+            "precision": 0,
+            "tags": ["finance"],
+        }
+        await asyncio.gather(*(store.save_glossary_term("sales", item) for _ in range(6)))
+        await store.save_glossary_term("sales", {**item, "description": "latest"})
+        terms = await store.get_glossary_terms("sales")
+        assert len(terms) == 1
+        assert terms[0]["description"] == "latest"
+        assert terms[0]["mapping_table"] == "orders"
+        assert terms[0]["mapping_condition"] == "paid = 1"
+        assert terms[0]["mapping_precision"] == 0
+        assert terms[0]["tags"] == ["finance"]

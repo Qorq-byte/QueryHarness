@@ -146,6 +146,7 @@ class WorkflowRunner:
         index = 0
         iterations = 0
         reflection_index = None
+        revision_count = 0
         overrides = node_configs or {}
         try:
             while index < len(self.plan.node_order):
@@ -163,12 +164,19 @@ class WorkflowRunner:
                         "temperature": definition.config.temperature,
                         "num_candidates": definition.config.max_candidates,
                         "max_candidates": definition.config.max_candidates,
-                        "max_rows": definition.config.max_rows,
-                        "timeout_ms": definition.config.timeout_ms,
+                        "max_rows": definition.config.max_rows or 100,
+                        "timeout_ms": definition.config.timeout_ms or 30000,
                         "mode": definition.config.mode,
                         **definition.config.extras,
                         **overrides.get(definition.id, {}),
                     }
+                    if definition.node == "execute_sql":
+                        limits = self.constraints.limits
+                        rows, timeout = definition.config.execution_limits(
+                            min(limits.max_result_rows, config["max_rows"]),
+                            min(limits.statement_timeout_ms, config["timeout_ms"]),
+                        )
+                        config.update(max_rows=rows, timeout_ms=timeout)
                     trace = NodeTrace(
                         node_id=definition.id,
                         node_name=definition.node,
@@ -181,6 +189,7 @@ class WorkflowRunner:
                             {"node_id": definition.id, "node": node.name, "attempt": attempt + 1},
                         )
                     output = None
+                    permission_denied = False
                     try:
                         prepared = await node.setup_input(
                             {"query_text": input_text, "context": context, "config": config}
@@ -213,6 +222,7 @@ class WorkflowRunner:
                     except (QueryCapacityError, CoordinationUnavailableError):
                         raise
                     except Exception as exc:
+                        permission_denied = isinstance(exc, PermissionError)
                         trace.error = str(exc)
                         evaluation = Evaluation(passed=False, notes=str(exc))
                     trace.completed_at = datetime.now()
@@ -235,6 +245,15 @@ class WorkflowRunner:
                         )
                     if evaluation.passed:
                         break
+                    if permission_denied:
+                        return await finish("failed", trace.error or "Permission denied")
+                    if definition.node == "execute_sql":
+                        # Only driver errors can feed reflection. A policy refusal,
+                        # clarification or changed target must abort even on skip.
+                        if output is None or output.metadata.get("status") != "execution_error":
+                            return await finish("failed", trace.error or "Execution blocked")
+                        if definition.on_failure == "skip":
+                            break
                     self.constraints.record_retry(definition.id)
                 if not evaluation or not evaluation.passed:
                     if definition.on_failure == "skip":
@@ -255,6 +274,9 @@ class WorkflowRunner:
                         (i for i, nd in enumerate(self.plan.node_order) if nd.id == "revise"), None
                     )
                     if revision is not None:
+                        if revision_count >= self.constraints.limits.reflection_max_rounds:
+                            return await finish("aborted", "Reflection revision budget exhausted")
+                        revision_count += 1
                         reflection_index = index
                         index = revision
                         continue

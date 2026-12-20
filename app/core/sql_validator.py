@@ -16,21 +16,29 @@ Steps 3–5 contribute warnings that reduce the score without blocking.
 from __future__ import annotations
 
 import re
-from typing import Any, TypedDict
+from typing import Any
 
 import sqlglot
 from sqlglot import exp
-from sqlglot.errors import ErrorLevel, ParseError
+from sqlglot.errors import ErrorLevel, SqlglotError
+from sqlglot.optimizer.scope import Scope, traverse_scope
 
-from app.core.schema_validation import check_schema_references
+from app.core.schema_validation import qualify_schema_references
 from app.db.dialect_adapter import PRESET_DIALECTS
 from app.knowledge.rule_engine import _match_pattern
 from app.models.query import PlanAnalysis, ValidationReport
-from app.models.schema import ColumnSchema, SchemaSnapshot
+from app.models.schema import SchemaSnapshot
 from app.security.sql_policy import require_read_query
 
 # sqlglot-recognised dialect names (lowercase keys)
 _SQLGLOT_DIALECTS: set[str] = {d.name.lower() for d in sqlglot.Dialects if d.name != "DIALECT"}
+
+
+def requires_clarification(sql: str) -> bool:
+    """A generated draft carrying the clarification marker is never executable."""
+    return any(
+        line.lstrip().upper().startswith("-- CLARIFICATION:") for line in sql.splitlines()
+    )
 
 
 def _read_dialect(dialect: str) -> str | None:
@@ -46,14 +54,70 @@ def _read_dialect(dialect: str) -> str | None:
     return None
 
 
-class _ReadKwargs(TypedDict, total=False):
-    read: str
+def _base_type(declared: str) -> str:
+    """Normalize precision, type spelling and integer signedness consistently."""
+    text = re.sub(r"\([^()]*\)", "", declared.upper()).strip()
+    text = re.sub(r"\b(?:UNSIGNED|SIGNED|ZEROFILL)\b", "", text).replace(" ", "")
+    return _BASE_TYPE.get(text, text)
 
 
-def _read_kwargs(dialect: str = "") -> _ReadKwargs:
-    """Get ``read`` kwarg dict for sqlglot, or empty dict."""
-    d = _read_dialect(dialect)
-    return {"read": d} if d else {}
+def _column_types(expression: exp.Expr, schema: SchemaSnapshot) -> dict[int, str]:
+    """Resolve each column occurrence in its own scope.
+
+    SQLGlot traverses child scopes first. Only direct projections of known
+    types flow through derived tables or CTEs. Ambiguous or computed values
+    stay unknown rather than inheriting an unrelated same-name column.
+    """
+    result: dict[int, str] = {}
+    tables: dict[str, dict[str, str]] = {}
+    projections: dict[Scope, dict[str, str]] = {}
+
+    def columns_for(source: exp.Table | Scope) -> dict[str, str]:
+        if isinstance(source, Scope):
+            return projections.get(source, {})
+        name = source.name
+        if name not in tables:
+            table = schema.tables.get(name)
+            if table is None:
+                folded = name.casefold()
+                table = next((t for k, t in schema.tables.items() if k.casefold() == folded), None)
+            tables[name] = {c.name: c.type for c in table.columns} if table else {}
+        return tables[name]
+
+    for scope in traverse_scope(expression):
+        sources = {
+            alias: columns_for(source)
+            for alias, (_, source) in scope.selected_sources.items()
+        }
+        for column in scope.columns:
+            candidates = [sources.get(column.table, {})] if column.table else list(sources.values())
+            matches = []
+            for columns in candidates:
+                if column.name in columns:
+                    matches.append(columns[column.name])
+                else:
+                    folded = column.name.casefold()
+                    matches.extend(t for k, t in columns.items() if k.casefold() == folded)
+            if len(matches) == 1:
+                result[id(column)] = matches[0]
+        if isinstance(scope.expression, exp.Select):
+            projections[scope] = {
+                item.alias_or_name: result[id(item.unalias())]
+                for item in scope.expression.expressions if id(item.unalias()) in result
+            }
+    return result
+
+
+def _operand_type(node: exp.Expr, columns: dict[int, str]) -> str | None:
+    if isinstance(node, exp.Column):
+        return columns.get(id(node))
+    if isinstance(node, exp.Literal):
+        return "VARCHAR" if node.is_string else ("INTEGER" if node.is_int else "DECIMAL")
+    if isinstance(node, exp.Boolean):
+        return "BOOLEAN"
+    if isinstance(node, exp.Neg | exp.Paren):
+        return _operand_type(node.this, columns)
+    return None
 
 
 class SQLValidator:
@@ -112,9 +176,12 @@ class SQLValidator:
         type_errors: list[str] = []
         warnings: list[str] = []
 
-        # Step 1 — Syntax
+        # Share one private tree across diagnostics. The mandatory read-only
+        # policy independently parses the original SQL, including lexical checks.
+        expression, parse_errors = self._parse_query(sql)
         if not skip_syntax:
-            syntax_ok, syntax_errors = self._check_syntax(sql)
+            syntax_errors = parse_errors
+            syntax_ok = not syntax_errors
         # The read-only policy is mandatory even when detailed syntax checking is skipped.
         if syntax_ok:
             try:
@@ -124,15 +191,22 @@ class SQLValidator:
                 syntax_errors.append(f"READ_ONLY_ERROR: {exc}")
         warnings.extend(syntax_errors)
 
-        # Step 2 — Schema references
-        if not skip_schema and schema is not None:
-            schema_valid, schema_errors = self._check_schema_refs(sql, schema)
+        # Qualification can expand SELECT * and rewrite table aliases. Capture
+        # performance hints from the original tree before qualification.
+        perf_warnings = (
+            self._analyze_performance([expression])
+            if expression is not None and not skip_performance else []
+        )
+        if not skip_schema and schema is not None and expression is not None:
+            schema_valid, schema_errors = qualify_schema_references(
+                expression, schema, _read_dialect(self.dialect)
+            )
             if schema_errors:
                 warnings.extend(schema_errors)
 
         # Step 3 — Type compatibility
-        if not skip_types and schema is not None:
-            type_valid, type_errors = self._check_types(sql, schema)
+        if not skip_types and schema is not None and schema_valid and expression is not None:
+            type_valid, type_errors = self._check_types(expression, schema)
             if type_errors:
                 warnings.extend(type_errors)
 
@@ -142,7 +216,6 @@ class SQLValidator:
         # Step 4 — Performance analysis (static heuristics, non-blocking)
         plan_analysis: PlanAnalysis | None = None
         if not skip_performance:
-            perf_warnings = self._analyze_performance(sql)
             plan_analysis = PlanAnalysis(
                 has_full_scan=any("full table scan" in w for w in perf_warnings),
                 warnings=perf_warnings,
@@ -161,7 +234,10 @@ class SQLValidator:
         # Steps 4–5 warnings are advisory → lighter score penalty
         soft_warning_count = len(warnings) - hard_warning_count
 
-        passed = len(syntax_errors) == 0 and len(schema_errors) == 0
+        draft = requires_clarification(sql)
+        if draft:
+            warnings.append("需求或结构信息不足，请补充 CLARIFICATION 指定的信息")
+        passed = not draft and len(syntax_errors) == 0 and len(schema_errors) == 0
         score = self._calculate_score(passed, hard_warning_count, soft_warning_count)
 
         return ValidationReport(
@@ -183,289 +259,63 @@ class SQLValidator:
     # Step 1 — Syntax parsing
     # ------------------------------------------------------------------
 
-    def _check_syntax(self, sql: str) -> tuple[bool, list[str]]:
-        """Parse SQL with sqlglot and report syntax errors.
-
-        Uses the configured dialect for accurate parsing.
-        """
+    def _parse_query(self, sql: str) -> tuple[exp.Expr | None, list[str]]:
         if not sql or not sql.strip():
-            return False, ["SYNTAX_ERROR: Empty SQL statement"]
-
+            return None, ["SYNTAX_ERROR: Empty SQL statement"]
         try:
-            # Try parsing — sqlglot is lenient by default; raise on errors
-            parsed = sqlglot.parse(sql, error_level=ErrorLevel.RAISE, **_read_kwargs(self.dialect))
-            # Match the shared read-only policy: a trailing comment may be a
-            # standalone Semicolon AST node, which is not an executable statement.
-            parsed = [statement for statement in parsed if not isinstance(statement, exp.Semicolon)]
-            if not parsed or not parsed[0]:
-                return False, ["SYNTAX_ERROR: Unable to parse SQL — empty result"]
-        except ParseError as e:
-            return False, [f"SYNTAX_ERROR: {e}"]
-        except Exception as e:
-            return False, [f"SYNTAX_ERROR: {e}"]
+            parsed = sqlglot.parse(sql, error_level=ErrorLevel.RAISE, read=self.dialect or None)
+        except (SqlglotError, ValueError) as exc:
+            return None, [f"SYNTAX_ERROR: {exc}"]
+        statements = [s for s in parsed if not isinstance(s, exp.Semicolon)]
+        if not statements or statements[0] is None:
+            return None, ["SYNTAX_ERROR: Unable to parse SQL — empty result"]
+        if len(statements) != 1 or not isinstance(statements[0], exp.Query):
+            return None, ["READ_ONLY_ERROR: Expected one SELECT query"]
+        expression = statements[0]
+        if any(not node.expressions for node in expression.find_all(exp.Select)):
+            return None, ["SYNTAX_ERROR: SELECT requires a projection"]
+        return expression, []
 
-        if len(parsed) != 1 or not isinstance(parsed[0], exp.Query):
-            return False, ["READ_ONLY_ERROR: Expected one SELECT query"]
-        if any(isinstance(node, exp.Select) and not node.expressions for node in parsed[0].walk()):
-            return False, ["SYNTAX_ERROR: SELECT requires a projection"]
-
-        # Additional sanity checks
-        errors: list[str] = []
-        for statement in parsed:
-            if statement is None:
-                errors.append("SYNTAX_ERROR: Null statement in parse result")
-                continue
-            # Check for balanced structure — sqlglot usually handles this
-        return len(errors) == 0, errors
-
-    # ------------------------------------------------------------------
-    # Step 2 — Schema reference validation
-    # ------------------------------------------------------------------
-
-    def _check_schema_refs(self, sql: str, schema: SchemaSnapshot) -> tuple[bool, list[str]]:
-        """Extract table and column references, validate against schema."""
-        return check_schema_references(sql, schema, _read_dialect(self.dialect))
-
-    def _extract_table_aliases(self, sql: str) -> dict[str, str]:
-        """Build a mapping of alias → real table name from the AST.
-
-        For ``FROM users u JOIN orders o``, returns ``{"u": "users", "o": "orders"}``.
-        """
-        aliases: dict[str, str] = {}
+    def _check_types(
+        self, expression: exp.Expr, schema: SchemaSnapshot,
+    ) -> tuple[bool, list[str]]:
+        """Report incompatible operands and non-numeric SUM/AVG inputs."""
         try:
-            parsed = sqlglot.parse(sql, **_read_kwargs(self.dialect))
-        except Exception:
-            return aliases
-
-        for statement in parsed:
-            if statement is None:
-                continue
-            for node in statement.walk():
-                if isinstance(node, exp.Table):
-                    alias = node.alias
-                    name = node.name
-                    if alias and name:
-                        aliases[alias] = name
-        return aliases
-
-    def _extract_table_names(self, sql: str) -> list[str]:
-        """Extract table names from SQL using sqlglot AST traversal."""
-        tables: list[str] = []
-        try:
-            parsed = sqlglot.parse(sql, **_read_kwargs(self.dialect))
-        except Exception:
-            return tables
-
-        for statement in parsed:
-            if statement is None:
-                continue
-            for node in statement.walk():
-                if isinstance(node, exp.Table):
-                    name = node.name
-                    if name and name not in tables:
-                        tables.append(name)
-                # Table aliases (exp.Alias) are separate — not table refs
-        return tables
-
-    def _extract_column_refs(self, sql: str) -> list[str]:
-        """Extract column references from SQL AST.
-
-        Returns fully qualified refs (``table.column``) where available,
-        or bare column names otherwise.
-        """
-        columns: list[str] = []
-        try:
-            parsed = sqlglot.parse(sql, **_read_kwargs(self.dialect))
-        except Exception:
-            return columns
-
-        for statement in parsed:
-            if statement is None:
-                continue
-            for node in statement.walk():
-                if isinstance(node, exp.Column):
-                    col_name = node.name
-                    table_alias = node.table
-                    ref = f"{table_alias}.{col_name}" if table_alias else col_name
-                    if ref not in columns:
-                        columns.append(ref)
-        return columns
-
-    # ------------------------------------------------------------------
-    # Step 3 — Type compatibility check
-    # ------------------------------------------------------------------
-
-    _NUMERIC_TYPES = frozenset(
-        {
-            "INTEGER",
-            "INT",
-            "BIGINT",
-            "SMALLINT",
-            "TINYINT",
-            "DECIMAL",
-            "NUMERIC",
-            "REAL",
-            "DOUBLE",
-            "FLOAT",
-            "MONEY",
-            "NUMBER",
-        }
-    )
-
-    def _check_aggregate_types(self, sql: str, schema: SchemaSnapshot) -> list[str]:
-        """Blocking type errors: numeric aggregates over non-numeric columns.
-
-        ``SUM``/``AVG`` applied to a text column is a semantic hallucination
-        that executes silently in many databases — catch it before execution.
-        """
-        errors: list[str] = []
-        aliases = self._extract_table_aliases(sql)
-        all_columns: dict[str, ColumnSchema] = {}
-        for t in schema.tables.values():
-            for c in t.columns:
-                all_columns[c.name] = c
-
-        try:
-            statements = sqlglot.parse(sql, read=self.dialect or None)
-        except Exception:  # noqa: BLE001 — syntax stage reports parse errors
-            return errors
-
-        fn_names = {exp.Sum: "SUM", exp.Avg: "AVG"}
-        for st in statements:
-            if st is None:
-                continue
-            for node in st.find_all(*fn_names.keys()):
-                target = node.this
-                if isinstance(target, exp.Column):
-                    col_type = self._resolve_expr_type(target.name, all_columns, aliases)
-                    if col_type and col_type.upper() not in self._NUMERIC_TYPES:
-                        errors.append(
-                            f"TYPE_ERROR: {fn_names[type(node)]}({target.name}) applied to "
-                            f"non-numeric column of type {col_type}"
-                        )
-        return errors
-
-    def _check_types(self, sql: str, schema: SchemaSnapshot) -> tuple[bool, list[str]]:
-        """Check type compatibility in WHERE / JOIN ON comparisons.
-
-        Extracts binary comparisons and verifies that the operand types
-        are compatible (e.g., comparing INT to VARCHAR would warn).
-        """
+            columns = _column_types(expression, schema)
+        except (SqlglotError, ValueError):
+            # Schema diagnostics own invalid or ambiguous source names.
+            return True, []
         warnings: list[str] = []
-        aliases = self._extract_table_aliases(sql)
+        errors: list[str] = []
 
-        comparisons = self._extract_comparisons(sql)
-        all_columns: dict[str, ColumnSchema] = {}
-        for t in schema.tables.values():
-            for c in t.columns:
-                all_columns[c.name] = c
-
-        for left, op, right in comparisons:
-            left_type = self._resolve_expr_type(left, all_columns, aliases)
-            right_type = self._resolve_expr_type(right, all_columns, aliases)
-
-            # Skip if either side couldn't be resolved
-            if left_type is None or right_type is None:
-                continue
-
-            if not self._types_compatible(left_type, right_type):
+        def compare(left: exp.Expr, right: exp.Expr, op: str) -> None:
+            a = _operand_type(left, columns)
+            b = _operand_type(right, columns)
+            if a and b and not self._types_compatible(a, b):
                 warnings.append(
-                    f"TYPE_WARNING: Comparing {left_type} with {right_type} "
-                    f"in '{left} {op} {right}'"
+                    f"TYPE_WARNING: Comparing {a} with {b} in '{left.sql()} {op} {right.sql()}'"
                 )
 
-        # Aggregate/column type errors are blocking; comparison mismatches warn.
-        agg_errors = self._check_aggregate_types(sql, schema)
-        return len(agg_errors) == 0, warnings + agg_errors
-
-    @staticmethod
-    def _resolve_expr_type(
-        ref: str,
-        columns: dict[str, ColumnSchema],
-        aliases: dict[str, str],
-    ) -> str | None:
-        """Resolve a column or literal to its SQL type string.
-
-        Handles:
-          - Qualified column refs (``u.name``) — resolves aliases.
-          - Unqualified column refs (``id``) — looks up in all columns.
-          - String literals (``'value'``) → ``VARCHAR``.
-          - Numeric literals (``123``, ``1.5``) → ``INTEGER`` / ``DECIMAL``.
-          - NULL → ``NULL``.
-          - Boolean literals → ``BOOLEAN``.
-        """
-        clean = ref.strip()
-
-        # String literal
-        if (clean.startswith("'") and clean.endswith("'")) or clean.startswith("'"):
-            return "VARCHAR"
-
-        # Numeric literal
-        try:
-            float(clean)
-            return "DECIMAL" if "." in clean else "INTEGER"
-        except (ValueError, TypeError):
-            pass
-
-        # NULL
-        if clean.upper() == "NULL":
-            return "NULL"
-
-        # Boolean literal
-        if clean.upper() in ("TRUE", "FALSE"):
-            return "BOOLEAN"
-
-        # Column reference — strip quotes / backticks
-        clean = clean.strip("`\"'[]")
-
-        # Qualified column: alias.column → resolve alias
-        if "." in clean:
-            parts = clean.split(".", 1)
-            prefix, col_name = parts[0], parts[1]
-            # Resolve alias to actual table
-            prefix = aliases.get(prefix, prefix)
-            # Search for column in the specific table
-            for col in columns.values():
-                if col.name == col_name:
-                    return col.type
-            return None
-
-        # Unqualified column
-        matched = columns.get(clean)
-        return matched.type if matched else None
-
-    def _extract_comparisons(self, sql: str) -> list[tuple[str, str, str]]:
-        """Extract binary comparisons from WHERE / JOIN ON clauses.
-
-        Returns a list of ``(left_expression, operator, right_expression)``
-        tuples using the string representation from the AST.
-        """
-        comparisons: list[tuple[str, str, str]] = []
-        try:
-            parsed = sqlglot.parse(sql, **_read_kwargs(self.dialect))
-        except Exception:
-            return comparisons
-
-        for statement in parsed:
-            if statement is None:
-                continue
-            for node in statement.walk():
-                if isinstance(
-                    node, exp.EQ | exp.NEQ | exp.GT | exp.GTE | exp.LT | exp.LTE | exp.Like
-                ):
-                    left = node.left.sql() if hasattr(node.left, "sql") else str(node.left)
-                    right = node.right.sql() if hasattr(node.right, "sql") else str(node.right)
-                    op_str = node.sql_name() if hasattr(node, "sql_name") else type(node).__name__
-                    comparisons.append((left, op_str, right))
-                elif isinstance(node, exp.Between):
-                    left = node.this.sql() if hasattr(node.this, "sql") else str(node.this)
-                    low = node.args.get("low")
-                    low_str = low.sql() if low and hasattr(low, "sql") else str(low) if low else "?"
-                    comparisons.append((left, "BETWEEN", low_str))
-                elif isinstance(node, exp.In):
-                    left = node.this.sql() if hasattr(node.this, "sql") else str(node.this)
-                    comparisons.append((left, "IN", "..."))
-        return comparisons
+        for node in expression.walk():
+            if isinstance(node, exp.EQ | exp.NEQ | exp.GT | exp.GTE | exp.LT | exp.LTE | exp.Like):
+                compare(node.left, node.right, type(node).__name__)
+            elif isinstance(node, exp.Between):
+                for key in ("low", "high"):
+                    bound = node.args.get(key)
+                    if isinstance(bound, exp.Expr):
+                        compare(node.this, bound, "BETWEEN")
+            elif isinstance(node, exp.Sum | exp.Avg):
+                operand = node.this
+                if isinstance(operand, exp.Distinct) and len(operand.expressions) == 1:
+                    operand = operand.expressions[0]
+                if isinstance(operand, exp.Column):
+                    declared = columns.get(id(operand))
+                    if declared and _base_type(declared) not in _NUMERIC_TYPES:
+                        errors.append(
+                            f"TYPE_ERROR: {node.sql_name()}({operand.name}) applied to "
+                            f"non-numeric column of type {declared}"
+                        )
+        return not errors, warnings + errors
 
     @staticmethod
     def _types_compatible(type_a: str, type_b: str) -> bool:
@@ -478,16 +328,7 @@ class SQLValidator:
         cross-category comparisons (e.g., INT vs VARCHAR) but allows
         implicit conversions within a category.
         """
-        a = type_a.upper().replace(" ", "")
-        b = type_b.upper().replace(" ", "")
-
-        # Strip type parameters (e.g. DECIMAL(10,2) → DECIMAL)
-        a = re.sub(r"\(.*\)", "", a)
-        b = re.sub(r"\(.*\)", "", b)
-
-        # Normalize to base types
-        a_base = _BASE_TYPE.get(a, a)
-        b_base = _BASE_TYPE.get(b, b)
+        a_base, b_base = _base_type(type_a), _base_type(type_b)
 
         # Same category → compatible
         return any(a_base in category and b_base in category for category in _TYPE_CATEGORIES)
@@ -496,7 +337,7 @@ class SQLValidator:
     # Step 4 — Performance analysis (static heuristics)
     # ------------------------------------------------------------------
 
-    def _analyze_performance(self, sql: str) -> list[str]:
+    def _analyze_performance(self, parsed: list[exp.Expr]) -> list[str]:
         """Static EXPLAIN-style performance heuristics — no DB connection.
 
         Detects common performance hazards:
@@ -510,14 +351,7 @@ class SQLValidator:
             List of ``PERF_WARNING: ...`` strings (never blocks validation).
         """
         warnings: list[str] = []
-        try:
-            parsed = sqlglot.parse(sql, **_read_kwargs(self.dialect))
-        except Exception:
-            return warnings  # unparseable SQL is Step 1's problem
-
         for statement in parsed:
-            if statement is None:
-                continue
 
             has_from = statement.find(exp.From) is not None
 
@@ -748,8 +582,10 @@ _BASE_TYPE: dict[str, str] = {
     "JSONB": "JSON",
 }
 
+_NUMERIC_TYPES = {"INTEGER", "FLOAT", "DECIMAL"}
+
 _TYPE_CATEGORIES: list[set[str]] = [
-    {"INTEGER", "FLOAT", "DECIMAL"},  # numeric
+    _NUMERIC_TYPES,
     {"STRING", "JSON"},  # text-like
     {"TEMPORAL"},  # time
     {"BOOLEAN"},  # bool

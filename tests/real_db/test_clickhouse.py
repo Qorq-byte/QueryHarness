@@ -101,6 +101,9 @@ async def test_query_workflow_uses_clickhouse(clickhouse):
 
 async def test_timeout_cancellation_and_connection_reuse(clickhouse):
     connection, admin, _ = clickhouse
+    # An ordinary disconnect can take longer than the fixture's observation window
+    # behind a proxy. Exercise explicit replacement with the same read-only account.
+    assert connection._replace_running_query is True
     query = (
         "SELECT sum(a.id * b.id) FROM long_rows AS a CROSS JOIN long_rows AS b "
         "WHERE a.id < b.id"

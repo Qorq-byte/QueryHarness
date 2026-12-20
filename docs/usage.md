@@ -207,7 +207,7 @@ local keyword index. In-process embedding providers can still supply semantic se
 
 After sign-in, the browser confirms the current account's workbench access with the server.
 Tenant administrators can use natural-language queries, read assigned schemas, manage domain
-knowledge and configure their models. Ordinary accounts can manage personal settings. Default
+knowledge and configure their models. They can query metrics on assigned bindings. Ordinary accounts can manage personal settings. Default
 operators can also use database connections, the SQL workbench and system administration.
 Browser query history is scoped to the account and tenant. Earlier browser entries that lack
 account ownership are excluded from the workbench history view.
@@ -230,8 +230,28 @@ Three pages, all served from `frontend_dist/`:
 | Page | Path | Purpose |
 |---|---|---|
 | Landing | `/` | What the project is and how to enter |
-| Sign in / register | `/login` | Account creation against the MySQL auth store |
-| Workspace | `/workspace` | Chat, schema, connections, domains, SQL workbench, MCP, workflows, learning, settings |
+| Sign in / register | `/login` and `/register` | Account creation against the MySQL auth store |
+| Workspace | `/workspace` | Query, SQL, metrics, connections, schema, domains, documents, workflows, MCP, learning, settings and profile |
 
-The sidebar holds nine panels; the query panel streams node-by-node progress and shows the SQL, the
-validation report and the result table side by side.
+The system workspace has 11 navigation items and a profile link. Select a database before
+executing SQL. The query panel initially selects read-only execution. JSON requests default to
+`execute=false`. For a reproducible SQLite demo, connect an existing test file with the three
+tables in [test_schema.sql](../tests/fixtures/test_schema.sql) and ask `列出当前数据库中的所有表名`.
+This built-in metadata query needs no model call. Arbitrary questions require a configured model.
+The test model may return a placeholder that fails validation.
+
+The browser can save non-password connection fields for the current tenant and account. The server
+keeps dynamic registrations in its process. After restart, refill the form and authenticate again.
+Use `#schema` to refresh both the snapshot and search index. Check the index warning independently.
+The SQL workbench supports formatting, validation, static analysis and dialect translation.
+Use `Ctrl/⌘ + Enter` to run read-only SQL. CSV export includes received rows only. Query history
+stores up to 50 conversations, with the latest ten turns per conversation and no result rows in
+new entries. Existing account-owned summaries are readable. Clearing history requires confirmation.
+
+Use `#documents` to upload, replace, search and delete documents. Choose the same domain in
+the query options and an enabled retrieval plan. Verify references in the answer. Approved
+feedback rules appear under workflow details on a matching query. They provide guidance during
+generation and validation. SQL still passes through the plan and read-only checks.
+
+See the [complete request and response matrix](optimization/full-project-interface-matrix.md)
+and [local deployment and operating limits](optimization/full-project-operations.md).

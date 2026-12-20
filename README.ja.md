@@ -1,6 +1,6 @@
 # QueryHarness
 
-**リレーショナルデータベースに自然言語で問い合わせ、検証・説明可能な SQL を取得する —— できない場合は、その理由を明示します。**
+**自然言語で質問し、生成された SQL、参照したテーブル、検証結果を確認してから、読み取り専用で実行できます。**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語**
 
@@ -16,29 +16,17 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-4C9A5A.svg)](CONTRIBUTING.md)
 [![Security policy](https://img.shields.io/badge/security-policy-4B5563.svg)](SECURITY.md)
 
-<a href="assets/runtime-flow-static.svg"><img src="assets/runtime-flow.svg" width="1000" alt="簡潔なランタイムフロー：起動行、入口と受け入れの行、固定された request_query プラン、五つのノード、応答カード、ガードと分岐の脚注"></a>
-
-*生成された図であり、実行記録ではありません。[静止版](assets/runtime-flow-static.svg) · [図が示す内容](docs/runtime-flow.md)。*
+[クイックスタート](#クイックスタート) · [使用例](#使用例) · [プロジェクトの状況](#プロジェクトの状況) · [ランタイムフロー](#ランタイムフロー) · [ドキュメント](#ドキュメント) · [実行とテスト](#実行とテスト) · [よくある質問](#よくある質問)
 
 ## 概要
 
-これはリレーショナルデータベースに対する自然言語分析のためのエージェントハーネスです。言語モデルが
-SQL を書き、固定の YAML プランと宣言的な制限が、次にどのステップを実行するか、どのツールに触れられる
-か、最大何行返すか、いつ停止するかを決めます。出力はスコアではなく、SQL 文とその根拠、そして検査
-できなかった場合の明示的な理由です。
+QueryHarness は自然言語の質問から SQL を生成し、参照したスキーマ、前提、検証結果を示します。YAML プランがノードの順序を定め、モデルは内容を生成します。Harness がツール権限、呼び出し予算、行数制限、読み取り専用の SQL ポリシーを適用します。候補 SQL を確認してから実行を選べます。
 
-設計は三つの原則に従います：
+現在は pre-1.0 MVP です。一般アカウント、システム管理者、運用者が有効化したテナント管理者を区別します。共有環境や外部サービスの条件は[プロジェクトの状況](#プロジェクトの状況)をご覧ください。
 
-- **モデルはルーティングしない。** YAML プランがノード順を固定し、`plan_id` または `auto_plan` は
-  どのプランを使うかだけを決め、`WorkflowRunner` が実行します。
-- **読み取り専用は要求ではなく強制。** 単一ステートメントの AST ポリシー、`execute_sql` 内の書き込み
-  検査、ドライバが提供するガード（SQLite authorizer、ClickHouse の読み取り専用プロファイル）が
-  それぞれ独立して機能します。
-- **欠落は欠落として報告。** スキップされた実行、欠けたスキーマ、mock プロバイダ、未検証の結合は、
-  明示的なフィールド、警告、`null` になります。無言の成功にはしません。
+![QueryHarness のワークスペースで SQL と SQLite の 3 テーブルを確認する画面](docs/optimization/results/full-project/final-result.png)
 
-単一の管理者グループ向けの pre-1.0 MVP です。[プロジェクトの状況](#プロジェクトの状況)に、接続済み・
-部分実装・意図的に未実装の項目をまとめています。
+実際の SQLite サンプルでテーブル名を取得した画面です。このメタデータ照会ではモデルを呼び出しません。デモ環境では他の生成リクエストにモックモデルを使用します。 [ワークスペースとモバイルの画面](docs/optimization/full-project-frontend.md)
 
 ## 主な機能
 
@@ -63,13 +51,13 @@ SQL を書き、固定の YAML プランと宣言的な制限が、次にどの�
 - **厳格な予算付きのプロバイダルーティング。** LiteLLM は OpenAI、Anthropic、Google、DeepSeek、Qwen、
   または OpenAI 互換の独自エンドポイントにルーティングします。`max_llm_calls_per_query`、リトライ、
   タイムアウト、同時実行はハーネスが強制します。
-- **MCP の双方向利用。** 四つの FastMCP サーバーが NL2SQL とデータツールを外部クライアントに公開し、
-  同じプロセスが外部 MCP ツールを利用できます。
+- **2 種類の MCP インターフェース。** ワークスペースにはデータベース、知識、ベクトル、学習の 4 件のローカルカタログ登録があります。16 ツール中 7 件、8 リソース中 7 件にローカル処理を実装しています。有効化と無効化はカタログ内の利用可否だけを変更します。独立した FastMCP サーバーは 9 ツールと 4 リソース（固定 3 件、テンプレート 1 件）を公開します。ファクトリの既定値は `127.0.0.1:8090` です。認証付き HTTP または信頼済みの stdio として別途起動します。`python main.py` は FastAPI と画面配信を起動します。
 
 ## プロジェクトの状況
 
-状況は設計文書ではなく実行中のコードを反映します。機能ごとの一覧は
-[docs/support-matrix.md](docs/support-matrix.md) にあります。
+[総合検証結果](docs/optimization/full-project-acceptance.md) · [サポート一覧](docs/support-matrix.md) · [API と権限](docs/optimization/full-project-api.md) · [画面と API の対応表](docs/optimization/full-project-interface-matrix.md) · [ワークフローとモデル](docs/optimization/full-project-workflows.md) · [データベースと RAG](docs/optimization/full-project-database.md)
+
+YAML プランは 8 件、登録済みノードは 13 種類です。11 方言のうち 8 種類に接続ドライバーがあり、7 種類でローカルまたは使い捨ての実データベースによるテストに合格しました。検証には合成データと固定のモデル応答を使っています。実モデルの品質、業務上の正答率、費用、処理能力は対象環境で別途評価してください。
 
 | 領域 | 状況 |
 |---|---|
@@ -85,42 +73,72 @@ SQL を書き、固定の YAML プランと宣言的な制限が、次にどの�
 | マルチテナント分離 | **一部実装** —— 単一ワーカーおよび単一ホストの固定構成で、テナント別のワークベンチ、REST、MCP HTTP をサポート。2 ワーカーで MySQL と PostgreSQL を対象に、接続先の分離、セッション復元、構成変更時の要求拒否を確認済み。[デプロイと検証](docs/optimization/immutable-workers.md#v2-租户发布包) |
 | 品質と容量の受け入れ | 凍結したホールドアウトの採点、プランのペア別収集、テナント別の容量判定、リソースと請求の照合を実装し、合成データで検証済み。正式な受け入れには対象データとデプロイ環境が必要。[受け入れ状況](docs/optimization/remaining-implementation-roadmap-2026-11-20.md#集中实施与正式验收状态) |
 
+### 画面と権限
+
+入口は `/`、`/login`、`/register`、`/workspace` です。ワークスペースは `GET /api/v1/auth/workspace` で権限を取得し、[表示する操作項目](docs/optimization/results/full-project/ui-controls.md)を絞り込みます。各パネルには `/workspace#query` のようにフラグメントを付けてアクセスします。
+
+- `account` は `#user` で本人の情報を管理できます。
+- `tenant` は 6 パネルにアクセスできます。`#user` に加え、`#query`、`#metrics`、`#schema`、`#domain` とテナントのモデル設定用 `#settings` です。接続先は運用者が用意します。
+- `system` は 11 個のメニュー項目と `#user` を利用できます。追加のパネルは `#connect`、`#documents`、`#workbench`（直接 SQL）、`#workflow`、`#mcp`、`#learning` です。`#settings` にはシステム設定も含まれます。イミュータブルな共有環境で制限される設定は停止中に変更します。
+
 ## クイックスタート
 
-**要件：** Python 3.12+、Node.js 22+（フロントエンドのビルドのみ）、MySQL 8.0+ のアカウントストア。
-MySQL がなくてもサーバーは起動しますが、ログインと登録は無効になります。
+[起動と復旧](docs/optimization/full-project-operations.md) · [設定項目一覧](docs/optimization/full-project-inventory-config.csv)
+
+Python 3.12 以上、画面ビルド用の Node.js 22 以上、アカウント用とアプリケーション用の独立した MySQL 8 スキーマを用意します。以下は Bash の例です。Windows PowerShell では `source .venv/bin/activate` の代わりに `.\.venv\Scripts\Activate.ps1` を実行します。コピー処理は `.env` が存在しない場合だけ新規作成します。
 
 ```bash
 git clone https://github.com/Qorq-byte/QueryHarness.git
 cd QueryHarness
-
 python -m venv .venv
-source .venv/bin/activate                 # Windows: .venv\Scripts\activate
-pip install -e ".[dev]" -c constraints.txt
-
-npm ci --ignore-scripts && npm run build:frontend
-
-cp .env.example .env                      # Windows: copy .env.example .env
-# JWT_SECRET（32 文字以上）、REGISTRATION_TOKEN、AUTH_MYSQL_*、ADMIN_USER_IDS を設定
-python main.py                            # http://localhost:8001 · API ドキュメントは /docs
+source .venv/bin/activate
+python -m pip install -e ".[dev]" -c constraints.txt
+npm ci --ignore-scripts
+npm run build:frontend
+python -c "from pathlib import Path; p=Path('.env'); p.exists() or p.open('xb').write(Path('.env.example').read_bytes())"
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-1. <http://localhost:8001> を開き、`REGISTRATION_TOKEN` の招待トークンで登録します。
-2. ワークスペースで対象データベースに接続します（または `POST /api/v1/databases/connect`）。
-3. 質問します。ワークスペースはノードごとにイベントをストリームし、SQL、検証レポート、結果テーブル
-   を並べて表示します。
+1. 新規環境では生成した値を `JWT_SECRET` に設定し、安全に保管します。前後の空白を除いて 32 文字以上、`JWT_EXPIRE_MINUTES` は正の値が必要です。登録を許可する場合は別の招待コードを `REGISTRATION_TOKEN` に設定します。空欄なら登録は無効です。
+2. `AUTH_MYSQL_*` と `MYSQL_*` を個別に設定し、各ユーザーに自身のスキーマでのテーブル作成と移行に必要な権限を与えます。`ADMIN_USER_IDS` に既定テナントの許可対象 ID を指定します。例の `[1]` は ID 1 に権限を与えるため、最初の登録者を管理してください。
+3. ローカルデモでは起動前に `LLM_MOCK_MODE=1` と `RAG_EMBEDDING_PROVIDER=mock` を設定し、新しい作業コピーか専用のインデックスパスを使います。模擬 SQL とベクトルで確認できるのは処理の流れです。業務上の回答や意味検索の精度は実データで検証してください。
 
-モデルキーがない場合、ルーターは mock モードにフォールバックします。応答は整っていますが SQL は
-プレースホルダーで、警告がその旨を示します。ローカル Ollama がない場合は `.env` で
-`RAG_EMBEDDING_PROVIDER=mock` を設定し、意味的埋め込みの代わりに決定論的埋め込みを使います。
+オフラインデモではシェルの環境変数に `LITELLM_LOCAL_MODEL_COST_MAP=True` を設定し、LiteLLM のローカル料金表を使います。この変数はライブラリ専用のため、アプリの `.env` には記載しないでください。
+
+```bash
+LITELLM_LOCAL_MODEL_COST_MAP=True LLM_MOCK_MODE=1 RAG_EMBEDDING_PROVIDER=mock python main.py
+```
+
+<http://127.0.0.1:8001/register> または <http://127.0.0.1:8001/login> を開きます。[対話式 API ドキュメント](http://127.0.0.1:8001/docs)は `/docs` にあります。システム管理者は `/workspace#connect` で接続先を登録し、スキーマを確認してから `/workspace#query` で質問できます。下の例では専用の SQLite テストデータベースを使います。
+
+### ワークスペースで最初のクエリを実行する
+
+別のターミナルで[対象データベースへの接続](#対象データベースへの接続)にある Python コードを実行し、SQLite サンプルを作成します。ブラウザーで試す場合は後続の curl コマンドを省略できます。
+
+1. システム管理者としてログインし、[データベース接続](http://127.0.0.1:8001/workspace#connect)で SQLite を選びます。`qh-demo.sqlite3` と入力して接続をテストし、接続します。
+2. [スキーマ](http://127.0.0.1:8001/workspace#schema)で `orders`、`products`、`users` の 3 テーブルを確認します。
+3. [SQL ワークベンチ](http://127.0.0.1:8001/workspace#workbench)で同じデータベースを選び、以下の SQL を実行します。サンプルの注文 5 件のうち、4 件が完了、1 件がキャンセルです。
+
+```sql
+SELECT status, COUNT(*) AS order_count
+FROM orders
+GROUP BY status
+ORDER BY status;
+```
+
+```text
+status     order_count
+cancelled  1
+completed  4
+```
 
 ## インストールと設定
 
 ### インストール
 
 ```bash
-pip install -e ".[dev]" -c constraints.txt   # アプリケーション + テストと lint ツール
-pip install -e ".[snowflake]"               # 任意の Snowflake ドライバ（constraints.txt 外）
+python -m pip install -e ".[dev]" -c constraints.txt   # アプリケーション + テストと lint ツール
+python -m pip install -e ".[snowflake]"               # 任意の Snowflake ドライバ（constraints.txt 外）
 ```
 
 実行時に Node.js は不要です。Node 22+ は `npm run build:frontend` でのみ使われ、
@@ -128,19 +146,21 @@ pip install -e ".[snowflake]"               # 任意の Snowflake ドライバ�
 
 ### 環境変数
 
-`.env.example` を `.env` にコピーします。下表は変更する可能性が高い変数です。残りのスイッチは
-サンプルファイルにコメント付きで記載されています。
+新規環境では [.env.example](.env.example) を参照してください。サンプルはループバックにバインドし、デバッグを無効にします。変数を省くと [Settings](app/config/settings.py) は `APP_HOST=0.0.0.0`、`APP_DEBUG=true`、`MCP_SERVER_HOST=0.0.0.0` を使うため、明示的に設定してください。以下はサンプル値または実行時の上限です。
 
-| 変数 | デフォルト | 用途 |
+| 変数 | 設定例または上限 | 用途 |
 |---|---|---|
-| `APP_HOST` / `APP_PORT` | `0.0.0.0` / `8001` | バインドアドレスとポート |
-| `DATABASE_URL` | `sqlite:///./data/app.db` | ローカルアプリケーションストア（アカウントストアではない） |
-| `AUTH_MYSQL_HOST`、`AUTH_MYSQL_PORT`、`AUTH_MYSQL_USER`、`AUTH_MYSQL_PASSWORD`、`AUTH_MYSQL_DATABASE` | `127.0.0.1`、`3306`、`root`、空、`nl2sql_auth` | MySQL アカウントストア |
+| `APP_HOST` / `APP_PORT` / `APP_DEBUG` | `127.0.0.1` / `8001` / `false` | FastAPI のバインド先、ポート、デバッグ設定 |
+| `AUTH_MYSQL_HOST`, `AUTH_MYSQL_PORT`, `AUTH_MYSQL_USER`, `AUTH_MYSQL_PASSWORD`, `AUTH_MYSQL_DATABASE` | `127.0.0.1:3306` / `nl2sql_auth` | MySQL のアカウント、テナント ID、トークンのバージョン |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | `127.0.0.1:3306` / `nl2sql_engine` | アプリの設定、ドメイン情報、フィードバックの保存先 |
+| `DATABASE_URL` | `sqlite:///./data/app.db` | 旧設定。分析対象はワークスペースまたは接続 API で別途登録 |
+| `TENANT_ADMIN_USER_IDS` / `TENANT_QUERY_PROFILES_PATH` | `{}` / 未設定 | テナント管理者の ID と運用者が指定する接続先 |
+| `TENANT_LLM_ENDPOINTS` | `{}` | テナントごとに許可されたモデルのエンドポイント |
 | `JWT_SECRET` | なし —— **必須** | 署名キー。32 文字未満またはデフォルト値のままだと起動を中止 |
 | `REGISTRATION_TOKEN` | 空 | `POST /api/v1/auth/register` に必要な招待トークン。空なら登録を閉鎖 |
-| `ADMIN_USER_IDS` | `[1]` | オペレーターの許可リスト。登録だけでは権限を付与しない |
+| `ADMIN_USER_IDS` | `[1]` | 既定テナントでシステム管理権限を持つユーザー ID |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` / `DEEPSEEK_API_KEY` | 空 | 起動時に読み込むプロバイダ認証情報 |
-| `LLM_MOCK_MODE` | `false` | mock ルーターを強制し、プロバイダを呼ばない |
+| `LLM_MOCK_MODE` | `false` | `1` で模擬言語モデルを強制。埋め込みサービスは別設定 |
 | `LLM_MAX_CONCURRENCY` / `LLM_TIMEOUT_SECONDS` / `LLM_RATE_LIMIT_RPM` | `4` / `30` / `60` | プロセス単位の LLM 制限 |
 | `QUERY_TIMEOUT_SECONDS` | `120` | クエリ一回の HTTP/SSE 期限 |
 | `MAX_CONCURRENT_QUERIES` | `8` | 受け入れスロット。超過リクエストは `503` |
@@ -148,7 +168,10 @@ pip install -e ".[snowflake]"               # 任意の Snowflake ドライバ�
 | `RAG_EMBEDDING_PROVIDER` | `ollama` | `ollama`、`openai`、`bge`、`mock` |
 | `OLLAMA_BASE_URL` / `OLLAMA_EMBEDDING_MODEL` / `OLLAMA_EMBEDDING_DIM` | `http://127.0.0.1:11434` / `embeddinggemma` / `768` | ローカル埋め込みエンドポイント |
 | `LLM_AUDIT_PATH` | 空 | 任意の利用監査ファイル。空なら永続化しない。デフォルトでは SQL を保存しない |
-| `MCP_SERVER_HOST` / `MCP_SERVER_PORT` | `0.0.0.0` / `8080` | MCP サーバーのバインド |
+| `MCP_SERVER_HOST` / `MCP_SERVER_PORT` | `127.0.0.1` / `8080` | Settings の項目。独立した FastMCP のファクトリは独自のホストとポート引数を使用 |
+| `RAG_LANCEDB_DIR` / `RAG_BM25_PATH` | `data/lancedb` / `data/bm25.db` | 埋め込みモデルや次元を変更する場合は両方に新しいパスを指定 |
+
+両方の MySQL プレフィックスに `HOST`、`PORT`、`USER`、`PASSWORD`、`DATABASE` を組み合わせます。例の `root` と空のパスワードは各データベース専用の認証情報に置き換えます。クエリ対象にはデータベース側で読み取り専用のユーザーを用意してください。
 
 ### 宣言型設定
 
@@ -160,28 +183,42 @@ pip install -e ".[snowflake]"               # 任意の Snowflake ドライバ�
 | `app/config/domains/*.yml` | ドメインごとの用語集、ビジネスルール、用語対応 |
 | `app/config/subagents/*.yaml` | 範囲を限定したサブエージェント定義と配信先 |
 
-`ConfigLoader` と `PlanLoader` はファイルの mtime でホットリロードするため、編集は再起動なしで次の
-リクエストに反映されます。ノード順はプラン読み込み時に固定され、リクエストがノードを挿入・スキップ
-することはできません。
+プランのファイル名は YAML の `id` と一致させます。実行プランはファイルの更新日時に応じて再読み込みされます。管理カタログの基本情報は起動時のスナップショットです。カスタム登録は `query_executable=false` です。
 
-プロバイダキーには二つの出所があります。起動時の `.env`、または `PUT /api/v1/settings/llm` です。
-後者は AES-GCM で暗号化してから MySQL に保存し、即時反映され再起動後も残ります。`.env` のキーが
-書き戻されることはありません。
+### 実モデルの接続
+
+既定テナントでは `DEEPSEEK_API_KEY` などの認証情報を設定し、`LLM_MOCK_MODE=0` にして再起動します。`/workspace#settings` でプロバイダーを有効にし、契約で利用可能なモデルを選びます。以下はリポジトリにある `deepseek-v4-flash` の例です。Bearer トークンを付けて `PUT /api/v1/settings/llm` に送ると、既存のキーを使ってモデルの選択を変更できます。
+
+```json
+{
+  "default_model": "deepseek-v4-flash",
+  "providers": {
+    "deepseek": {
+      "enabled": true,
+      "models": [
+        "deepseek-v4-flash",
+        "deepseek-v4-pro"
+      ]
+    }
+  }
+}
+```
+
+画面から入力したキーは暗号化して MySQL に保存します。保存済みのキーが環境変数より優先されます。保存結果の `runtime_applied` と `persistence` を確認してください。`memory_only` の変更は再起動で失われます。`GET /api/v1/settings/llm` で `runtime.active_model` と `runtime.mock_mode` を確認し、承認されたデータと予算で実際の接続を検証します。テナント管理者には専用のキーと `TENANT_LLM_ENDPOINTS` で許可された HTTPS 接続先が必要です。埋め込みモデルは別途設定します。
 
 ## 使用例
 
 ### 登録とログイン
 
-`REGISTRATION_TOKEN` が設定されている場合のみ登録できます。招待トークンはリクエストヘッダーで送り、
-本文には入れません。
+登録済みならログインだけで構いません。送信前にサンプルの値を置き換えます。パスワードをシェル履歴に残さず操作するには `/login` または `/docs` を利用してください。招待コードは `X-Registration-Token` ヘッダーで指定し、応答の `access_token` を Bearer トークンとして使います。
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/auth/register \
+curl -X POST http://127.0.0.1:8001/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -H "X-Registration-Token: <.env の値>" \
   -d '{"username":"admin","email":"admin@example.com","password":"<強力なパスワード>"}'
 
-curl -X POST http://localhost:8001/api/v1/auth/login \
+curl -X POST http://127.0.0.1:8001/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"<強力なパスワード>"}'
 # → {"access_token":"…","token_type":"bearer","user":{…}}
@@ -189,66 +226,73 @@ curl -X POST http://localhost:8001/api/v1/auth/login \
 
 ### 対象データベースへの接続
 
+使い捨ての単一ワーカー環境で、システム管理者のトークンを使います。サーバーと同じホストのプロジェクトディレクトリで以下の Bash コマンドを実行し、`read` が入力を待ったら `access_token` の値だけを貼り付けます。最初のコマンドは `qh-demo.sqlite3` を排他的に作成します。既存の場合は作業を止め、別のパスを選んでください。接続ごとに新しい ID が発行されるため、以降は応答に含まれる `db_id` を使います。
+
 ```bash
-curl -X POST http://localhost:8001/api/v1/databases/connect \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"db_type":"sqlite","config":{"path":"data/app.db"},"alias":"demo"}'
-# → {"status":"connected","db_id":"sqlite_demo_20261101143012", …}
+python - <<'PY'
+import sqlite3
+from pathlib import Path
+
+path = Path("qh-demo.sqlite3")
+path.touch(exist_ok=False)
+db = sqlite3.connect(path)
+try:
+    db.executescript(Path("tests/fixtures/test_schema.sql").read_text(encoding="utf-8"))
+finally:
+    db.close()
+PY
 ```
 
-対象データベースではネイティブの読み取り専用アカウントを使用してください。返された `db_id` が
-クエリエンドポイントに渡す識別子です。
+```bash
+read -rs TOKEN
+export TOKEN
+API=http://127.0.0.1:8001/api/v1
+curl -fsS "$API/auth/workspace" -H "Authorization: Bearer $TOKEN"
+DB_ID=$(curl -fsS "$API/databases/connect" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"db_type":"sqlite","config":{"path":"qh-demo.sqlite3"},"alias":"demo"}' \
+  | python -c "import json,sys; print(json.load(sys.stdin)['db_id'])")
+test -n "$DB_ID" && export DB_ID
+curl -fsS "$API/execute" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"database\":\"${DB_ID:?missing db_id}\",\"sql\":\"SELECT id FROM orders ORDER BY id\",\"max_rows\":3}"
+```
+
+テストデータには 5 件の注文があります。既定の上限で直接実行すると `rows=[[1],[2],[3]]` と `truncated=true` が返り、モデルから独立して SQLite の読み取りを確認できます。接続に失敗した場合は、空のデータベース ID で次のリクエストを送らないでください。
 
 ### 生成と検証
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/query \
+curl -sS "$API/query" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"先月の売上上位 10 商品","domain":"ecommerce","dialect":"postgresql","database":"<db_id>","num_candidates":1,"execute":false}'
+  -d "{\"nl_text\":\"注文 ID を昇順で 3 件表示\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false}"
 ```
 
-```jsonc
-// 抜粋：判定を担うフィールドだけを残しています。
-{
-  "query_id": "q_4f1c2a9b7e01",
-  "status": "completed",
-  "plan_id": "request_query",
-  "primary_sql": "SELECT p.name, SUM(o.amount) AS revenue FROM orders o JOIN products p ON p.id = o.product_id WHERE o.created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') GROUP BY p.name ORDER BY revenue DESC LIMIT 10",
-  "linked_tables": ["orders", "products"],
-  "validation": {
-    "passed": true, "syntax_ok": true, "schema_valid": true, "type_valid": true, "score": 0.95
-  },
-  "execution": null,
-  "confidence": 0.0,
-  "errors": [],
-  "warnings": []
-}
-```
-
-`"execute"` を `true` にすると、検証通過後に実行されます。実行オブジェクトには `columns`、`rows`、
-`row_count`、`truncated` が含まれ、行数は `MAX_RESULT_ROWS` で制限されます。
+既定プランでは `execute=false` で SQL をプレビューできます。実行前に `status`、`errors`、`warnings`、`primary_sql`、`validation` を確認してください。実モデルではプレビューでも料金が発生する場合があります。`execute=true` で読み取りに成功すると `columns`、`rows`、`row_count`、`truncated` が返ります。プランによってはデプロイ時の上限より小さい値が適用されます。
 
 ### ワークフロープランを選ぶ
 
-既定は `request_query` です。残り五つのプランは同じエンドポイントで実行され、受け入れ、読み取り専用
-チェック、行数上限、ステートメント期限、LLM 予算を共有します。
+固定プランは 8 件です。`auto_plan=true` が選ぶのは `request_query` と `ez_query` のみです。どのプランにも権限と実行制限が適用されます。検証・実行ノードの有無はプランによって異なります。
 
-| `plan_id` | パイプライン | 使う場面 |
+| プラン | ノードの順序 | 条件 |
 |---|---|---|
-| `gensql_agentic` | リンク → 生成 → 検証 → 実行 | NL 解析を除いた標準パイプライン |
-| `ez_query` | リンク → 生成 → 実行 | 検証を省ける単純な読み取り |
-| `reflection` | 生成 → 実行 → 反射 → 修正 → 実行 | 実行エラーを想定し、一度だけ自動修正したい |
-| `chat_agentic` | 解析 → 検索 → 生成 → 検証 → 応答 | SQL だけでなく自然言語の回答が欲しい |
-| `explore` | 解析 → 検索 → 整形 | テーブルと文書の探索だけをしたい |
+| `request_query` | 解析 → リンク → 生成 → 検証 → 実行 | 既定プラン。実行は明示的に有効化 |
+| `gensql_agentic` | リンク → 生成 → 検証 → 実行 | 専用の自然言語解析ノードなし |
+| `ez_query` | リンク → 生成 → 実行 | 検証ノードなし。読み取り専用の検査は有効 |
+| `reflection` | リンク → 生成 → 実行 → 振り返り | 修正が必要なら生成、実行、振り返りをもう一度実施 |
+| `chat_agentic` | 解析 → 検索 → 生成 → 検証 → 応答 | SQL を実行せず回答と参照情報を返す |
+| `explore` | 解析 → 検索 → 整形 | モデルや SQL 生成を使わずに参照情報を返す |
+| `metric_query` | 指標解決 → 検証 → 実行 | サーバー管理の指標カタログを利用。モデル不要 |
+| `candidate_review` | 解析 → リンク → 生成 → レビュー → 検証 → 実行 | `CANDIDATE_REVIEW_ENABLED=true`、接続先の明示、候補 1 件が必要 |
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/query \
+curl -sS "$API/query" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"注文を一覧表示","database":"<db_id>","execute":true,"plan_id":"ez_query","num_candidates":1}'
+  -d "{\"nl_text\":\"注文 ID を昇順で 3 件表示\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false,\"plan_id\":\"ez_query\"}"
 ```
 
 `reflection` は `execute: true` と `database` の両方が必要で、欠けるとセッション作成前に失敗します。
-`metric_query` v1 は解決 → 検証 → 実行の固定プランを使い、モデルを呼び出しません。
+`metric_query` は解決 → 検証 → 実行の固定プランを使い、モデルを呼び出しません。
 サーバー側の `METRIC_CATALOG_PATH`、明示的な指標名・バージョン・ドメイン・データベースと
 `num_candidates: 1` が必要です。有効なカタログがない場合は `400 INVALID_REQUEST` です。
 共有 worker には稼働中のリリースに封印されたカタログが必要です。
@@ -260,7 +304,7 @@ MCP も `list_metrics` と `metric_query` を提供します。HTTP Bearer 認�
 [アクセスと使用方法](docs/optimization/metric-discovery-mcp.md)を参照してください。
 独立 stdio とループバック HTTP の検証は[メトリクス MCP トランスポート検証](docs/optimization/metric-mcp-transports.md)に記録しています。
 
-サブエージェント REST は同じ五ノードの固定ワークフローを使用します。明示的な `db_id` とユーザー ID の許可が必要で、
+サブエージェントは自然言語または指標用の固定ワークフローを使います。テナント、`db_id`、利用可能なユーザー ID を指定し、
 実行は既定で無効です。[REST の範囲](docs/optimization/subagent-rest-boundary.md)を参照してください。
 
 `"auto_plan"` を `true` にすると、能力で絞り込んだ選択器が `request_query` と `ez_query` の間で
@@ -275,37 +319,51 @@ MCP も `list_metrics` と `metric_query` を提供します。HTTP Bearer 認�
 ### SSE ストリーム
 
 ```bash
-curl -N -X POST http://localhost:8001/api/v1/query/stream \
+curl -N -sS "$API/query/stream" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"月別の売上","database":"<db_id>","execute":false}'
+  -d "{\"nl_text\":\"注文 ID を昇順で 3 件表示\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false}"
 ```
 
-各段階でイベント（`parse`、`schema`、`sql`、`validation`、`execution`）を送出し、`done` または
-`error` で終了します。クライアントがキャンセルするとストリームは閉じられます。
+`workflow_start` と `stage` で進行状況を確認します。プランによって `parse`、`schema`、`sql`、`validation`、`execution` などのデータが届きます。ワークフローの失敗時は `error` の後に `done` が届く場合があります。基盤障害では `error` だけで終了することもあります。再試行前に最終状態を確認してください。
 
 ### Python クライアント
 
 ```python
+import os
+
 import httpx
 
 response = httpx.post(
-    "http://localhost:8001/api/v1/query",
-    headers={"Authorization": f"Bearer {token}"},
-    json={"nl_text": "月別の売上", "database": db_id, "execute": False},
-    timeout=120,
+    "http://127.0.0.1:8001/api/v1/query",
+    headers={"Authorization": "Bearer " + os.environ["TOKEN"]},
+    json={
+        "nl_text": "注文 ID を昇順で 3 件表示",
+        "database": os.environ["DB_ID"],
+        "dialect": "sqlite",
+        "execute": False,
+        "num_candidates": 1,
+    },
+    timeout=125,
+    trust_env=False,
 )
+response.raise_for_status()
 payload = response.json()
-print(payload["primary_sql"], payload["validation"]["passed"])
+print(payload["status"], payload.get("primary_sql"), payload.get("validation"))
+print(payload.get("warnings"), payload.get("errors"))
 ```
+
+デモが終わったら `curl -fsS -X DELETE "$API/databases/$DB_ID" -H "Authorization: Bearer $TOKEN"` で今回の接続を閉じ、`unset TOKEN DB_ID` を実行します。SQLite ファイルはディスクに残ります。
 
 ### 直接 SQL とその他のエンドポイント
 
 | エンドポイント | メソッド | 用途 |
 |---|---|---|
-| `/api/v1/execute` | POST | NL パイプラインを迂回して SQL を直接実行。読み取り専用のまま |
+| `/api/v1/execute` | POST | システム管理者による読み取り専用 SQL の直接実行 |
 | `/api/v1/query/generate` | POST | 生成のみ。スキーマリンク、検証、実行はしない |
-| `/api/v1/schema/{db_id}` | GET | スキーマスナップショット。`/refresh` で再内省 |
+| `/api/v1/schema/{db_id}` | GET | スキーマのスナップショット。`POST /api/v1/schema/{db_id}/refresh` で再取得 |
 | `/api/v1/settings/llm` | GET/PUT | プロバイダとデフォルトモデル。キーは返さない |
+| `/api/v1/settings/harness` | GET | 適用中のポリシーを参照。書き込みは 409 |
+| `/api/v1/settings/rag` | GET/PUT | 融合の重みを設定し、適用値を確認 |
 | `/health`、`/health/ready` | GET | 生存と準備完了（初期化、認証、非 mock モデル、接続済み DB） |
 
 ### 応答の意味
@@ -327,7 +385,11 @@ print(payload["primary_sql"], payload["validation"]["passed"])
 
 ## ランタイムフロー
 
-冒頭の図は `scripts/render_runtime_flow.py` が生成し、実際に出荷される経路を説明するもので、記録された
+<a href="assets/runtime-flow-static.svg"><img src="assets/runtime-flow.svg" width="1000" alt="簡潔なランタイムフロー：起動行、入口と受け入れの行、固定された request_query プラン、五つのノード、応答カード、ガードと分岐の脚注"></a>
+
+*生成された図であり、実行記録ではありません。[静止版](assets/runtime-flow-static.svg) · [図が示す内容](docs/runtime-flow.md)。*
+
+この図は `scripts/render_runtime_flow.py` が生成し、実際に出荷される経路を説明するもので、記録された
 トレースではありません。四つの段階で読めます：
 
 - **起動** —— `main.py` → `create_app()` → lifespan のプローブ → `:8001`。プローブ失敗は名前付き
@@ -353,67 +415,82 @@ print(payload["primary_sql"], payload["validation"]["passed"])
 
 ## ドキュメント
 
+[起動と復旧](docs/optimization/full-project-operations.md) · [ワークスペースとモバイルの画面](docs/optimization/full-project-frontend.md) · [テスト別の集計](docs/optimization/results/full-project/test-summary.json) · [処理時間とリソースの比較](docs/optimization/full-project-performance.md) · [変更履歴](CHANGELOG.md)
+
 - [使用法](docs/usage.md) —— アカウント、接続先、リクエストフィールド、応答の根拠、エンドポイント。
 - [アーキテクチャ](docs/architecture.md) —— ハーネスの不変条件、レイヤー、リポジトリ構成、設計判断。
 - [サポートマトリクス](docs/support-matrix.md) —— 機能状況、データベース、モデル。
-- [ギャップ収束計画](docs/optimization/gap-closure-plan-2026-11-16.md) —— 接線済みと未接線の領域、マルチテナントとベースラインの草案。
-- [完成経路と受け入れ](docs/optimization/completion-path-2026-11-17.md) —— 各段階、検証の根拠と外部条件。
 - [ランタイムフロー](docs/runtime-flow.md) —— 図が何を主張するか、再生成の方法。
 - [クエリ契約](docs/optimization/query-contract.md) —— ステータスコードとエラーの意味。
 - [ノード開発](docs/node-development.md) —— ノードのライフサイクルと雛形。
 - [デプロイと復旧](docs/optimization/immutable-workers.md) —— 固定構成ワーカーの制約。
 
+過去の開発計画 · [ギャップ収束計画](docs/optimization/gap-closure-plan-2026-11-16.md) · [完成経路と受け入れ](docs/optimization/completion-path-2026-11-17.md)
+
 ## 実行とテスト
+
+### ローカル検証記録 · 2026-12-20
+
+オフラインテストは 5181 件が成功し、環境依存の 1 件をスキップしました。実データベースのテスト 175 件のうち 171 件が隔離環境で成功し、Snowflake の 4 件には専用アカウントが必要です。ブラウザーでは 12 パネルを 7 種類の画面サイズで確認しました。最新の main ブランチの CI 結果はページ上部のバッジから確認できます。
+
+[テスト別の集計](docs/optimization/results/full-project/test-summary.json) · [処理時間とリソースの比較](docs/optimization/full-project-performance.md)
 
 ### 実行
 
 ```bash
-python main.py                 # APP_PORT で 8001 を上書き可能
-curl http://localhost:8001/health
-curl http://localhost:8001/health/ready
+python main.py
+```
+
+```bash
+curl http://127.0.0.1:8001/health
+curl http://127.0.0.1:8001/health/ready
 ```
 
 初期化と終了は FastAPI の lifespan が一元管理します。カタログ、ストレージ、認証、RAG、永続化された
 LLM ルーターを起動時に初期化し、終了時には接続、サブエージェント、RAG エンジン、ルーターを閉じます。
 
+`/health` はプロセスの生存を確認します。単一ワーカーの `/health/ready` には初期化完了、認証ストア、実モデル用ルーター、登録済みデータベースが必要です。登録状態を参照するため、SQL 実行やモデルへの接続確認は行いません。模擬モードでは通常ここで 503 が返ります。共有ワーカーはアプリのストレージ、RAG、稼働中のリリースも確認します。画面のビルド成果物がないと、ページの URL は `503 FRONTEND_NOT_BUILT` を返します。
+
 ### テスト
 
-```bash
-pytest                                  # 全体（asyncio_mode=auto）
-pytest -m "not real_database"           # CI のデフォルト。外部サービス不要
-pytest tests/test_nodes/                # 単一ディレクトリ
-pytest -k "test_execute"                # キーワードで絞り込み
-DE_REAL_DB_TESTS=1 pytest tests/real_db # 使い捨ての PostgreSQL/MySQL インスタンス
-```
+新しい作業コピーで、使い捨てのストレージと模擬モデルを利用します。標準 CI はローカルの SQLite、DuckDB、LanceDB、FTS5 を使い、モデル応答や一部の通信を模擬します。MySQL と PostgreSQL の検証スクリプトには Docker が必要です。稼働中の環境とは別のディレクトリで実行してください。
 
-テストは mock ではなく実際の SQLite、DuckDB、LanceDB、FTS5 を使います。共有フィクスチャは
-`tests/fixtures/test_schema.sql` から E コマースのスキーマ（`users`、`products`、`orders`）を構築します。
+検証スクリプトは Docker の Linux コンテナを使います。`--pull=never` で起動するため、あらかじめ `postgres:16` と `mysql:8.4` を用意します。`--mysql-recovery` は復旧テスト用にもう 1 台の MySQL を起動します。
+
+```bash
+export LITELLM_LOCAL_MODEL_COST_MAP=True RAG_EMBEDDING_PROVIDER=mock
+python -m pytest -m "not real_database"
+python -m pytest tests/test_nodes/
+python -m pytest -k "test_execute"
+REPORT_DIR=$(mktemp -d)
+python -m scripts.run_real_db_tests --mysql-recovery --timeout 3600 --output "${REPORT_DIR:?}/real-db.json"
+```
 
 ### 品質ゲート
 
 ```bash
 ruff check .                            # 行幅 100、py312、E/F/I/N/W/UP/B/C4/SIM
-mypy app/                               # strict。CI 核心外には既知の負債あり
+mypy app/
 npm run check:frontend                  # ページのコンパイルと関数契約
 npm run check:frontend:build            # 再現可能なビルド。失敗時は旧成果物を保持
 python -m scripts.check_dependencies    # 依存関係と環境の整合性
-python scripts/check_readmes.py         # 章の対応、ローカルリンク、図のアニメーション
+python scripts/check_readmes.py         # 章、リンク、画像、SQLite 例とフロー図
 ```
 
-CI 核心（`checks.yml`）は同じゲートに加えて `pytest -m 'not real_database'` を実行します。
+CI は `mypy app/`、Ruff、フロントエンド検査、`pytest -m "not real_database"` を実行します。
 `real-databases.yml` は使い捨ての PostgreSQL 16 と MySQL 8.4 を起動し、`tests/real_db` を実行します。
 
 ### 評価と負荷プローブ
 
-これらはオフラインツールであり、正しさのベンチマークではありません：
+実行ごとに新しい非公開の出力ディレクトリを使用します。実モデルを使う場合は事前にマニフェストと権限を確認してください。
 
 ```bash
-python scripts/evaluate_sql_contracts.py     # 契約レベルの SQL 検査
-python scripts/evaluate_quality.py           # 合成品質レポート
-python scripts/run_nl2sql_acceptance.py      # 固定セットのバッチ受け入れ
-python scripts/run_real_db_tests.py          # ドライバレベルの受け入れ
-python scripts/load_test.py                  # 有界な同時実行プローブ
-python -m scripts.run_synthetic_baseline --output data/synthetic-baseline-20261118/aggregate.json --requests 20 --rows 1000
+REPORT_DIR=$(mktemp -d)
+python -m scripts.evaluate_sql_contracts --output "${REPORT_DIR:?}/sql.json"
+python -m scripts.evaluate_quality --output "${REPORT_DIR:?}/retrieval.json"
+python -m scripts.load_test --output "${REPORT_DIR:?}/load.json" --requests 20 --rows 1000
+python -m scripts.run_synthetic_baseline --output "${REPORT_DIR:?}/synthetic/aggregate.json" --requests 20 --rows 1000
+python -m scripts.run_nl2sql_acceptance --help
 ```
 
 集約入口はすべての fixture ハッシュと分母を一つのレポートに記録します。合成スイートは契約一致を評価するもので、
@@ -422,10 +499,10 @@ python -m scripts.run_synthetic_baseline --output data/synthetic-baseline-202611
 ## リポジトリ構成
 
 ```text
-app/api/             create_app() ファクトリ、13 ルーター、オペレーター依存、静的フロントエンド
-app/workflow/        リクエストサービス、プラン実行と選択、QueryResponse 契約、7 つの YAML プラン
+app/api/             FastAPI ファクトリ、85 の OpenAPI パスと 96 操作、権限検査と画面配信
+app/workflow/        リクエストサービス、プラン実行と選択、QueryResponse 契約、8 つの YAML プラン
 app/harness/         PlanLoader · WorkflowRunner · 権限 · 制約 · セッション
-app/nodes/           登録済み 12 ノード。request_query の五つが主経路
+app/nodes/           登録済み 13 ノード。request_query の五つが主経路
 app/core/            NL 解析、プロンプト構築、SQL 生成と検証
 app/db/              接続、スキーマ内省、ダイアレクトアダプタ、固定クエリターゲット
 app/rag/             LanceDB ベクトル、BM25/FTS5、RRF 融合、インデックス保守
@@ -433,7 +510,7 @@ app/knowledge/       スキーマグラフ、用語集、ビジネスルール�
 app/learning/        フィードバック収集、編集パターン分析、承認済みルールストア
 app/llm/             LiteLLM ルーター、予算、完了ポリシー、利用量、キー暗号化
 app/auth/            JWT 発行、MySQL ユーザーストア、管理者ゲート
-app/mcp/             四つの FastMCP サーバーと外部ツールクライアント
+app/mcp/             4 件のローカルカタログ登録、独立した FastMCP サーバーと外部ツールクライアント
 app/evaluation/      固定受け入れセット、契約スイート、予測エクスポート
 assets/              ランタイムフロー図（アニメーションと静止）
 docs/                使用法、アーキテクチャ、サポートマトリクス、段階ごとの記録
@@ -444,14 +521,21 @@ tests/               ユニット、統合、e2e、real_db スイート
 
 ## よくある質問
 
+### 起動時のトラブルシューティング
+
+| 現象 | 確認方法 |
+|---|---|
+| `FRONTEND_NOT_BUILT` が返る | サーバーを実行するリポジトリのルートで `npm ci --ignore-scripts` と `npm run build:frontend` を順に実行します。 |
+| 登録できない、または個人設定しか開けない | `REGISTRATION_TOKEN` と `GET /api/v1/auth/workspace` のロール、管理者 ID を確認します。 |
+| `/health` は 200、`/health/ready` は 503 | `components` と `connected_database_count` を確認します。モックモデルでは準備完了になりません。登録件数だけでは接続の有効性はわかりません。 |
+| 保存したモデルと実行中のモデルが違う | `runtime.active_model`、`runtime.mock_mode`、キー、有効化の設定、永続化の結果を確認します。 |
+| 再起動後にインデックスの更新が必要 | データベース ID を確認し、両方のインデックスをバックアップして対象ごとに再構築します。埋め込みモデルを変更する場合は新しいパスを使います。 |
+
 **有料のモデルキーは必要ですか？**
-いいえ。キーがない場合、ルーターは mock モードを使います。パイプラインは端から端まで動きますが、
-SQL はプレースホルダーで、`warnings` に `MOCK LLM` と出ます。ハーネスの検証には向きますが、業務の
-回答には使えません。
+ローカルデモでは `LLM_MOCK_MODE=1` と `RAG_EMBEDDING_PROVIDER=mock` を指定できます。承認済みモデルのないテナントがシステムのルーターを流用することはできません。
 
 **MySQL は必須ですか？**
-アカウント機能には必要です。アカウントストアとクエリ対象は別物です。`init_auth_db()` が失敗しても
-サーバーは起動しますが、ログインと登録は無効になります。
+ログインと設定の永続化には MySQL が必要です。単一ワーカーでは MySQL 障害時も起動を続けられます。アカウント用ストアの障害時は認証できません。アプリ用ストアや保存済みモデル設定を読み込めないと、起動時のルーターは模擬モードになります。
 
 **なぜ `confidence` は常に `0` なのですか？**
 校正済みの確率を測っていないからです。数値を出せば精度を捏造することになります。各候補の
@@ -470,8 +554,7 @@ Snowflake は実装済みですが独立した受け入れ待ち、BigQuery、Re
 単一ワーカーおよび単一ホストの固定構成では、データソースを登録してテナント別のクエリ、ドメイン、モデル設定を有効化できます。固定構成の設定は停止中に更新します。システム管理は既定テナントの管理者が利用できます。[設定手順](docs/usage.md#tenant-operator-setup)
 
 **起動時に JWT エラーが出るのはなぜですか？**
-`JWT_SECRET` が未設定、`change-me-in-production` のまま、または 32 文字未満です。`create_app()` の
-意図的な fail-closed 検査です。
+`JWT_SECRET` が前後の空白を除いて 32 文字以上で、`JWT_EXPIRE_MINUTES` が正の値であることを確認してください。
 
 **ノードやプランを追加するには？**
 [CONTRIBUTING.md](CONTRIBUTING.md) と [docs/node-development.md](docs/node-development.md) を読んで
@@ -479,8 +562,7 @@ Snowflake は実装済みですが独立した受け入れ待ち、BigQuery、Re
 持つ YAML です。
 
 **Windows での注意点は？**
-`.venv\Scripts\activate` で有効化し、`copy .env.example .env` でコピーします。curl の例は PowerShell
-または Git Bash で実行してください。Windows では `tzdata` が自動的に入ります。
+PowerShell では `.\.venv\Scripts\Activate.ps1` で仮想環境を有効化します。Bash 用の例は Git Bash で実行します。Windows では `tzdata` が自動的に入ります。
 
 ## コントリビュート
 
@@ -501,7 +583,7 @@ Snowflake は実装済みですが独立した受け入れ待ち、BigQuery、Re
 - 読み取り専用 SQL は単一ステートメントの AST ポリシーと `execute_sql` 内の独立した書き込み検査で
   強制されます。SQLite と ClickHouse はドライバ側のガードを追加し、デプロイではネイティブの読み取り
   専用アカウントを使うべきです。
-- `JWT_SECRET` が 32 文字未満だと起動を中止します。
+- `JWT_SECRET` が前後の空白を除いて 32 文字未満だと起動を中止します。
 - ワークスペースで設定したプロバイダキーは保存前に AES-GCM で暗号化され、どのエンドポイントからも
   返されません。
 - 任意の利用監査は、デフォルトで質問文も SQL も保存しません。

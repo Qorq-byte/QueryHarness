@@ -5,7 +5,7 @@ See SPEC §3.3.7 (MCP Server external exposure) for the full specification.
 This server wraps the NL2SQL pipeline as MCP tools, allowing any MCP-compatible
 host (Claude Desktop, etc.) to use natural-language SQL generation.
 
-Tools (7):
+Tools (9):
   - nl_query       → NL → SQL → execute
   - explain_sql    → EXPLAIN + interpret
   - translate_sql  → dialect translation
@@ -13,6 +13,8 @@ Tools (7):
   - search_schema  → keyword schema search
   - list_metrics   → scoped configured catalog discovery (operator access)
   - metric_query   → deterministic metric workflow (operator access)
+  - list_subagents → scoped subagent discovery (authenticated HTTP)
+  - subagent_query → fixed subagent workflow (authenticated HTTP)
 
 Resources (4):
   - nlsql://schema/{db_id}   → database schema
@@ -85,6 +87,9 @@ def create_nl2sql_server(
             *args: Any,
             **kwargs: Any,
         ) -> StarletteWithLifespan:
+            from app.auth.security import validate_jwt_config
+
+            validate_jwt_config()
             app = super().http_app(
                 path, [*(middleware or []), Middleware(OperatorHTTPMiddleware)], *args, **kwargs
             )
@@ -223,15 +228,21 @@ def _register_explain_sql(mcp: FastMCP) -> None:
             return {
                 "raw_plan": raw_text,
                 "analysis": asdict(plan_analysis),
+                "truncated": explain_result["truncated"],
             }
 
         except Exception as exc:
-            return {
-                "error": str(exc),
-                "error_type": type(exc).__name__,
-                "raw_plan": "",
-                "analysis": None,
-            }
+            from app.mcp.query_projection import query_error
+
+            failure = query_error(exc)
+            if isinstance(exc, (KeyError, ValueError)):
+                failure.update(
+                    error="Cannot explain SQL. Check the database and read-only statement.",
+                    error_code="INVALID_REQUEST",
+                    http_status=400,
+                )
+                failure["errors"] = [failure["error"]]
+            return {**failure, "raw_plan": "", "analysis": None}
 
 
 def _register_translate_sql(mcp: FastMCP) -> None:
@@ -260,16 +271,18 @@ def _register_translate_sql(mcp: FastMCP) -> None:
             }
 
         try:
-            from app.db.dialect_adapter import DialectAdapter
-            from app.nodes.dialect_translate import _auto_detect_dialect, _to_sqlglot_dialect
+            from app.api.sql_utils import SQLRequest
+            from app.api.sql_utils import translate_sql as translate_statement
+            from app.nodes.dialect_translate import _auto_detect_dialect
 
             resolved_source = source_dialect
             if source_dialect == "auto":
                 resolved_source = _auto_detect_dialect(sql)
 
-            adapter = DialectAdapter.get_adapter(resolved_source)
-            target_key = _to_sqlglot_dialect(target_dialect)
-            translated = adapter.translate(sql, target_dialect=target_key)
+            result = await translate_statement(
+                SQLRequest(sql=sql, dialect=resolved_source, target_dialect=target_dialect)
+            )
+            translated = result["translated_sql"]
 
             return {
                 "translated_sql": translated,
@@ -280,7 +293,7 @@ def _register_translate_sql(mcp: FastMCP) -> None:
 
         except Exception as exc:
             return {
-                "error": str(exc),
+                "error": "SQL translation failed. Check the statement and both dialects.",
                 "error_type": type(exc).__name__,
                 "translated_sql": sql,
                 "translated": False,
@@ -313,9 +326,12 @@ def _register_validate_sql(mcp: FastMCP) -> None:
             report = await SQLValidator(dialect=dialect).validate(sql, schema=schema)
             errors.extend(report.syntax_errors)
             errors.extend(report.schema_errors)
-        except Exception as exc:
-            # Missing databases and policy failures must not report validity.
-            errors.append(str(exc))
+        except KeyError:
+            errors.append(f"Database '{db_id}' is not registered")
+        except ValueError:
+            errors.append("SQL must be a valid read-only query")
+        except Exception:
+            errors.append("SQL validation or schema lookup unavailable")
 
         return {
             "valid": len(errors) == 0,
@@ -368,7 +384,7 @@ def _register_search_schema(mcp: FastMCP) -> None:
 
         except Exception as exc:
             return {
-                "error": str(exc),
+                "error": "Schema lookup unavailable",
                 "error_type": type(exc).__name__,
                 "tables": [],
                 "columns": [],
@@ -402,8 +418,8 @@ def _register_schema_resource(mcp: FastMCP) -> None:
 
             return json.dumps({"db_id": db_id, "tables": tables}, indent=2)
 
-        except Exception as exc:
-            return json.dumps({"error": str(exc), "db_id": db_id})
+        except Exception:
+            return json.dumps({"error": "Schema lookup unavailable", "db_id": db_id})
 
 
 def _register_domains_resource(mcp: FastMCP) -> None:
@@ -436,8 +452,8 @@ def _register_domains_resource(mcp: FastMCP) -> None:
 
             return json.dumps({"domains": domains}, indent=2)
 
-        except Exception as exc:
-            return json.dumps({"error": str(exc), "domains": []})
+        except Exception:
+            return json.dumps({"error": "Domain catalog unavailable", "domains": []})
 
 
 def _register_nodes_resource(mcp: FastMCP) -> None:
@@ -466,8 +482,8 @@ def _register_nodes_resource(mcp: FastMCP) -> None:
 
             return json.dumps({"nodes": nodes}, indent=2)
 
-        except Exception as exc:
-            return json.dumps({"error": str(exc), "nodes": []})
+        except Exception:
+            return json.dumps({"error": "Node catalog unavailable", "nodes": []})
 
 
 def _register_workflows_resource(mcp: FastMCP) -> None:
@@ -499,8 +515,8 @@ def _register_workflows_resource(mcp: FastMCP) -> None:
 
             return json.dumps({"workflows": plans}, indent=2)
 
-        except Exception as exc:
-            return json.dumps({"error": str(exc), "workflows": []})
+        except Exception:
+            return json.dumps({"error": "Workflow catalog unavailable", "workflows": []})
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

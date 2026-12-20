@@ -195,16 +195,17 @@ function actionHarness(overrides = {}) {
     assert.equal(state.busy, false);
     checked++;
   }
-  for (const result of [{ rag_index_cleared: true }, { rag_index_cleared: false }, {}]) {
-    const notifications = [], messages = [];
-    const ctx = { api: { disconnectDb: async () => result }, setExpandedDb() {}, setDbPreviewData() {},
-      refreshList() {}, onDbChange() {}, setMsg: value => messages.push(value),
-      notify: (...args) => notifications.push(args),
-    };
-    const invoke = vm.runInNewContext(`${extract('handleDisconnect', 'handleToggleDb')}; handleDisconnect;`, ctx);
-    await invoke('live');
-    assert.equal(notifications.at(-1)[1], result.rag_index_cleared === true ? 'ok' : 'error');
-    if (result.rag_index_cleared !== true) assert(messages.at(-1).text.includes('Schema 按库维护'));
+  const { disconnectReceipt } = await import('./workspace/connections.mjs');
+  for (const extra of [{ rag_index_cleared: true }, { rag_index_cleared: false }, {},
+    { rag_index_cleared: true, warnings: ['cleanup'] }]) {
+    const result = disconnectReceipt({ ...extra, db_id: 'live', status: 'disconnected' }, 'live');
+    const clean = extra.rag_index_cleared === true && !extra.warnings;
+    assert.equal(result.type, clean ? 'ok' : 'error');
+    if (!clean) assert(result.text.includes('Schema 按库维护'));
+    checked++;
+  }
+  for (const bad of [null, {}, { db_id:'other', status:'disconnected' }, { db_id:'live', status:'error' }]) {
+    assert.throws(() => disconnectReceipt(bad, 'live'), /未确认/);
     checked++;
   }
   console.log(`[PASS] RAG maintenance: ${checked} actual-function contract scenarios`);

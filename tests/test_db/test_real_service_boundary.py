@@ -74,3 +74,35 @@ def test_child_environment_does_not_inherit_business_settings(monkeypatch):
     assert "MYSQL_HOST" not in result and "DEEPSEEK_API_KEY" not in result
     assert result["LLM_MOCK_MODE"] == "1"
     assert result["DE_REAL_PG_PORT"] == "15439" and result["DE_REAL_MYSQL_PORT"] == "13439"
+
+
+@pytest.mark.parametrize("timeout", ["0", "-10", "7201"])
+def test_real_suite_timeout_is_bounded(tmp_path, timeout):
+    from scripts.run_real_db_tests import main
+
+    with pytest.raises(SystemExit):
+        main(["--output", str(tmp_path / "report.json"), "--timeout", timeout])
+    assert not list(tmp_path.iterdir())
+
+
+def test_real_suite_identifies_stopped_stage_without_exposing_driver_errors(tmp_path, monkeypatch):
+    import json
+    import subprocess
+
+    from scripts import run_real_db_tests
+
+    def failing_engine(*args):
+        if args[0] == "ps":
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise subprocess.TimeoutExpired(["docker", "PRIVATE_FIXTURE_PASSWORD"], timeout=2)
+
+    monkeypatch.setattr(run_real_db_tests, "docker", failing_engine)
+    report = tmp_path / "report.json"
+    assert run_real_db_tests.main(["--output", str(report), "--timeout", "720"]) == 2
+    text = report.read_text(encoding="utf-8")
+    data = json.loads(text)
+    assert data["status"] == "stopped"
+    assert data["failure_stage"] == "docker_engine"
+    assert data["failure_type"] == "TimeoutExpired"
+    assert data["pytest_timeout_seconds"] == 720
+    assert "PRIVATE_FIXTURE_PASSWORD" not in text

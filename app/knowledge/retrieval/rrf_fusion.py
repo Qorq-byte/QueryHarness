@@ -103,8 +103,8 @@ class RRFFusion:
             return []
 
         # Build rank maps: doc_id → (1-indexed rank, original dict)
-        dense_ranks, dense_docs = self._build_rank_map(dense_results)
-        sparse_ranks, sparse_docs = self._build_rank_map(sparse_results)
+        dense_ranks, dense_docs = self._build_rank_map(dense_results if self.alpha > 0 else [])
+        sparse_ranks, sparse_docs = self._build_rank_map(sparse_results if self.alpha < 1 else [])
 
         # Collect all unique doc_ids
         all_ids: set[str] = set(dense_ranks) | set(sparse_ranks)

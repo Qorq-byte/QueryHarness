@@ -3,7 +3,7 @@
 See SPEC §4.7.3 and implementation-plan §4.7.3 for the full design.
 
 Two strategies:
-  - **temperature sampling** — single call with n > 1 and variable temps.
+  - **temperature sampling** — one independent call per requested candidate.
   - **multi-perspective** — N independent calls each with a distinct focus
     (performance, readability, completeness).
 """
@@ -76,6 +76,7 @@ class SQLGenerator:
         multi_table_hint: dict[str, Any] | None = None,
         database_name: str = "",
         warnings: list[str] | None = None,
+        temperature: float = 0.3,
     ) -> list[SQLCandidate]:
         """Generate one or more SQL candidates.
 
@@ -86,8 +87,8 @@ class SQLGenerator:
             history: Optional conversation history.
             similar_pairs: Optional few-shot NL→SQL examples.
             num_candidates: How many candidates to generate (1–5).
-            strategy: ``"temperature"`` (single call, n=num) or
-                      ``"multi_perspective"`` (N independent calls).
+            strategy: ``"temperature"`` or ``"multi_perspective"``.
+            temperature: Sampling temperature for this plan step.
             model: Model override (default: router's default).
             dialect: SQL dialect override.
             rag_context: Optional RAG knowledge text for no-schema mode.
@@ -115,6 +116,7 @@ class SQLGenerator:
                 multi_table_hint,
                 database_name,
                 warnings,
+                temperature=temperature,
             )
         return await self._temperature_sampling(
             sqr,
@@ -130,6 +132,7 @@ class SQLGenerator:
             multi_table_hint,
             database_name,
             warnings,
+            temperature=temperature,
         )
 
     async def generate_stream(
@@ -145,6 +148,7 @@ class SQLGenerator:
         error_context: str | None = None,
         multi_table_hint: dict[str, Any] | None = None,
         database_name: str = "",
+        temperature: float = 0.3,
     ) -> AsyncIterator[str]:
         """Stream provisional text while retaining existing caller compatibility."""
         stream = self.generate_stream_events(
@@ -159,6 +163,7 @@ class SQLGenerator:
             error_context=error_context,
             multi_table_hint=multi_table_hint,
             database_name=database_name,
+            temperature=temperature,
         )
         try:
             async for event in stream:
@@ -180,6 +185,7 @@ class SQLGenerator:
         error_context: str | None = None,
         multi_table_hint: dict[str, Any] | None = None,
         database_name: str = "",
+        temperature: float = 0.3,
     ) -> AsyncGenerator[StreamEvent, None]:
         """Yield deltas and terminal evidence after complete consumption."""
         prompt = self.prompt_builder.build(
@@ -200,7 +206,7 @@ class SQLGenerator:
             "complete_stream_events",
             messages=[{"role": "user", "content": prompt}],
             model=model,
-            temperature=0.3,
+            temperature=temperature,
         )
         try:
             async for chunk in stream:
@@ -229,8 +235,9 @@ class SQLGenerator:
         multi_table_hint: dict[str, Any] | None = None,
         database_name: str = "",
         warnings: list[str] | None = None,
+        temperature: float = 0.3,
     ) -> list[SQLCandidate]:
-        """Strategy A: single call with variable temperature or n > 1.
+        """Strategy A: sample candidates independently at the configured temperature.
 
         When *multi_table_hint* has alternatives, the LLM is instructed to
         return multiple SQLs separated by ``---ALTERNATIVE---``.  Each
@@ -260,7 +267,7 @@ class SQLGenerator:
                 self.router.complete(
                     messages=[{"role": "user", "content": prompt}],
                     model=model,
-                    temperature=0.3,
+                    temperature=temperature,
                     n=1,
                 )
             )
@@ -358,6 +365,7 @@ class SQLGenerator:
         multi_table_hint: dict[str, Any] | None = None,
         database_name: str = "",
         warnings: list[str] | None = None,
+        temperature: float = 0.3,
     ) -> list[SQLCandidate]:
         """Strategy B: N independent calls with distinct perspectives."""
         base_prompt = self.prompt_builder.build(
@@ -381,7 +389,7 @@ class SQLGenerator:
                 self.router.complete(
                     messages=[{"role": "user", "content": full_prompt}],
                     model=model,
-                    temperature=0.3,
+                    temperature=temperature,
                 )
             )
 

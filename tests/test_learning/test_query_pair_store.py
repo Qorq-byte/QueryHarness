@@ -214,3 +214,17 @@ class TestCount:
         await store.store(nl="q1", sql="SELECT 1", domain="ecom")
         await store.store(nl="q2", sql="SELECT 2", domain="fin")
         assert store.count(domain="ecom") == 1
+
+
+async def test_embedding_client_shutdown_is_idempotent_and_lazy(store):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    assert store._embedding_gen is None
+    await store.aclose_embeddings()
+    close = AsyncMock()
+    store._embedding_gen = SimpleNamespace(provider=SimpleNamespace(aclose=close))
+    await store.aclose_embeddings()
+    await store.aclose_embeddings()
+    close.assert_awaited_once()
+    assert store._embedding_gen is None

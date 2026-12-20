@@ -17,14 +17,17 @@ from app.models.mcp import MCPResourceDef, MCPServerConfig, MCPToolDef
 
 # ── Tool definitions ───────────────────────────────────────────────
 
+_DATABASE_ID = {"type": "string", "description": "Registered database ID"}
+
 EXECUTE_READ_QUERY_TOOL = MCPToolDef(
     name="execute_read_query",
     description="Execute a read-only SELECT query against the database",
     input_schema={
         "type": "object",
         "properties": {
+            "db_id": _DATABASE_ID,
             "sql": {"type": "string", "description": "Read-only SQL SELECT statement"},
-            "max_rows": {"type": "integer", "default": 100},
+            "max_rows": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 100},
         },
         "required": ["sql"],
     },
@@ -35,7 +38,7 @@ LIST_TABLES_TOOL = MCPToolDef(
     description="List all tables in the connected database",
     input_schema={
         "type": "object",
-        "properties": {},
+        "properties": {"db_id": _DATABASE_ID},
     },
 )
 
@@ -45,6 +48,7 @@ DESCRIBE_TABLE_TOOL = MCPToolDef(
     input_schema={
         "type": "object",
         "properties": {
+            "db_id": _DATABASE_ID,
             "table_name": {"type": "string", "description": "Name of the table"},
         },
         "required": ["table_name"],
@@ -57,14 +61,17 @@ SEARCH_SCHEMA_TOOL = MCPToolDef(
     input_schema={
         "type": "object",
         "properties": {
+            "db_id": _DATABASE_ID,
             "keywords": {
                 "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
                 "items": {"type": "string"},
                 "description": "Keywords to search for",
             },
             "mode": {
                 "type": "string",
-                "enum": ["keyword", "semantic", "hybrid"],
+                "enum": ["keyword"],
                 "default": "keyword",
             },
         },

@@ -97,7 +97,8 @@ class ToolExecutionAgent(BaseAgent):
     ) -> AgentResult:
         """Execute a SQL query (convenience wrapper)."""
         ctx = dict(context or {})
-        ctx["db_id"] = db_id
+        if db_id:
+            ctx["db_id"] = db_id
         return await self.execute(
             {"sql": sql, "params": params or {}, "db_id": db_id},
             ctx,
@@ -121,57 +122,43 @@ class ToolExecutionAgent(BaseAgent):
     async def _execute_sql(
         self, input: dict[str, Any], context: dict[str, Any], t0: float
     ) -> AgentResult:
-        """Execute SQL via ConnectionFactory."""
+        """Run through the same guarded read path as the workbench and MCP."""
+        from app.db.connections import ConnectionFactory
+        from app.harness.direct_sql import DirectSQLPermissionError, execute_direct_read
+
         sql = str(input.get("sql", ""))
         if not sql.strip():
             return self._error("Empty SQL — nothing to execute", latency_ms=0.0)
 
         db_id = input.get("db_id") or context.get("db_id", "")
         connection = context.get("connection")
-        max_rows = int(input.get("max_rows") or context.get("max_rows", 1000))
-
-        # If a live connection is provided, use it directly
-        if connection is not None:
+        if connection is None and db_id:
             try:
-                cursor = connection.execute(sql)
-                rows = (
-                    cursor.fetchmany(max_rows + 1)
-                    if hasattr(cursor, "fetchmany")
-                    else cursor.fetchall()
-                )
-                columns = (
-                    [d[0] for d in cursor.description]
-                    if cursor.description
-                    else []
-                )
-                truncated = len(rows) > max_rows
-                if truncated:
-                    rows = rows[:max_rows]
-                elapsed = (time.perf_counter() - t0) * 1000
-                return self._ok(
-                    {
-                        "columns": columns,
-                        "rows": rows,
-                        "truncated": truncated,
-                        "row_count": len(rows),
-                    },
-                    latency_ms=round(elapsed, 2),
-                    sql=sql[:200],
-                )
-            except Exception as exc:
-                elapsed = (time.perf_counter() - t0) * 1000
-                return self._error(
-                    f"SQL execution failed: {exc}",
-                    latency_ms=round(elapsed, 2),
-                    sql=sql[:200],
-                )
+                connection = ConnectionFactory.get(db_id)
+            except KeyError:
+                return self._error("No database connection for the specified target")
+        if connection is None:
+            return self._error("No database connection available in context")
 
-        # No connection available
-        return self._error(
-            "No database connection available in context",
-            latency_ms=(time.perf_counter() - t0) * 1000,
-            db_id=db_id,
-        )
+        def requested_limit(name: str) -> int | None:
+            values = [source[name] for source in (input, context) if source.get(name) is not None]
+            if any(type(value) is not int or value < 1 for value in values):
+                return 0  # The shared gate rejects invalid limits.
+            return min(values) if values else None
+
+        try:
+            output = await execute_direct_read(
+                sql, connection=connection, db_id=db_id,
+                max_rows=requested_limit("max_rows"), timeout_ms=requested_limit("timeout_ms"),
+            )
+        except DirectSQLPermissionError as exc:
+            return self._error(str(exc), latency_ms=round((time.perf_counter() - t0) * 1000, 2))
+        elapsed = round((time.perf_counter() - t0) * 1000, 2)
+        if output.metadata.get("status") != "success":
+            return self._error(
+                "SQL execution failed", latency_ms=elapsed, status=output.metadata.get("status"),
+            )
+        return self._ok(output.result, latency_ms=elapsed)
 
     async def _call_mcp_tool(
         self, input: dict[str, Any], context: dict[str, Any], t0: float

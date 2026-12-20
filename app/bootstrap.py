@@ -1,6 +1,6 @@
 """Idempotent catalog registration shared by all FastAPI launch modes.
 
-This does not start alternate query flows; the query API still uses request_query.
+Registration does not run a plan. The query service defaults to request_query.
 """
 
 

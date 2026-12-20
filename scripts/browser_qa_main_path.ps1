@@ -31,8 +31,11 @@ function SendQuery($text) {
     B click 'button[aria-label="发送查询"]'
 }
 
-B goto http://127.0.0.1:8018/workspace
-B eval .verify_tmp_scripts/browser_auth.js
+# Seed same-origin storage on a route without automatic login redirects.
+B goto http://127.0.0.1:8018/health
+# The gstack daemon may have been started from a different checkout.
+$fixtureDir = (Resolve-Path -LiteralPath '.verify_tmp_scripts').Path
+B eval (Join-Path $fixtureDir 'browser_auth.js')
 B goto http://127.0.0.1:8018/workspace
 
 # 1. connection scope: the selector must list the registered fixture and accept a
@@ -78,7 +81,7 @@ B js 'if(!document.querySelectorAll("div.max-h-64").length) throw new Error("his
 B viewport 375x812
 B js 'if(document.documentElement.scrollWidth>innerWidth) throw new Error("Mobile overflow with history open: "+document.documentElement.scrollWidth); ({width:innerWidth, scrollWidth:document.documentElement.scrollWidth})'
 Write-Output 'PASS mobile history panel has no horizontal overflow'
-B screenshot .verify_tmp_scripts/stage48-mobile-history.png
+B screenshot (Join-Path $fixtureDir 'stage48-mobile-history.png')
 B viewport 1280x800
-B screenshot .verify_tmp_scripts/stage48-desktop-history.png
+B screenshot (Join-Path $fixtureDir 'stage48-desktop-history.png')
 Write-Output 'STAGE48-MAIN-PATH: all checks passed'

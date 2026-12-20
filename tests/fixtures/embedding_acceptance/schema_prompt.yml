@@ -1,4 +1,4 @@
-id: stage43_schema_prompt
+id: schema_prompt
 name: Stage43 fixed schema-to-prompt wiring probe
 description: Deterministic Router only; no database execution or real LLM.
 plan:

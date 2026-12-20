@@ -29,6 +29,7 @@ import aiomysql
 from app.auth.tenant import get_current_tenant_id
 from app.config.settings import settings
 from app.db.mysql_schema import mysql_schema_cursor
+from app.db.runtime import temporary_gate
 
 logger = logging.getLogger("storage.mysql")
 
@@ -354,6 +355,7 @@ class MySQLStore:
 
     def __init__(self, pool: aiomysql.Pool) -> None:
         self._pool = pool
+        self._initialized = False
 
     @classmethod
     async def create(cls, config: dict[str, Any] | None = None) -> MySQLStore:
@@ -362,10 +364,15 @@ class MySQLStore:
         Args:
             config: MySQL connection config dict. Uses DEFAULT_MYSQL_CONFIG if None.
         """
-        if cls._instance is not None:
+        async with temporary_gate("mysql-store-startup"):
+            if cls._instance is None:
+                cfg = {**DEFAULT_MYSQL_CONFIG, **(config or {})}
+                cls._instance = await cls._open(cfg)
             return cls._instance
 
-        cfg = {**DEFAULT_MYSQL_CONFIG, **(config or {})}
+    @classmethod
+    async def _open(cls, cfg: dict[str, Any]) -> MySQLStore:
+        """Allocate privately so startup can finish DDL before publication."""
         pool = await aiomysql.create_pool(
             host=cfg["host"],
             port=cfg["port"],
@@ -377,15 +384,14 @@ class MySQLStore:
             minsize=2,
             maxsize=10,
         )
-        cls._instance = cls(pool)
-        logger.info("MySQLStore connected to %s:%s/%s", cfg["host"], cfg["port"], cfg["db"])
-        return cls._instance
+        return cls(pool)
 
     async def close(self) -> None:
         """Close the connection pool."""
+        if MySQLStore._instance is self:
+            MySQLStore._instance = None
         self._pool.close()
         await self._pool.wait_closed()
-        MySQLStore._instance = None
         logger.info("MySQLStore connection pool closed")
 
     async def _execute(self, sql: str, params: tuple[Any, ...] | None = None) -> int:
@@ -831,26 +837,45 @@ class MySQLStore:
         return rows
 
     async def save_glossary_term(self, domain_name: str, term_data: dict[str, Any]) -> None:
-        """Save or update a glossary term."""
-        await self._execute(
-            "INSERT INTO glossary_terms "
-            "(tenant_id, domain_name, term, term_en, description, expression, mapping_type, tags) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            "ON DUPLICATE KEY UPDATE "
-            "term_en = VALUES(term_en), description = VALUES(description), "
-            "expression = VALUES(expression), mapping_type = VALUES(mapping_type), "
-            "tags = VALUES(tags)",
-            (
-                get_current_tenant_id(),
-                domain_name,
-                term_data.get("term", ""),
+        """Serialize upserts under the parent lock, even on legacy nonunique indexes."""
+        from app.storage.domain_catalog import DomainCatalogConflictError, TenantDomainCatalog
+
+        catalog = TenantDomainCatalog(self)
+        async with catalog._locked_domain(domain_name) as (cursor, tenant_id, domain):
+            scope = (tenant_id, domain["name"], term_data["term"])
+            await cursor.execute(
+                "SELECT id FROM glossary_terms WHERE tenant_id = %s AND domain_name = %s "
+                "AND term = %s LIMIT 2 FOR UPDATE",
+                scope,
+            )
+            rows = await cursor.fetchall()
+            if len(rows) > 1:
+                raise DomainCatalogConflictError("Duplicate glossary terms require reconciliation")
+            values = (
                 term_data.get("term_en", ""),
                 term_data.get("description", ""),
                 term_data.get("expression", ""),
                 term_data.get("mapping_type", "derived_column"),
+                term_data.get("table", term_data.get("mapping_table")),
+                term_data.get("condition", term_data.get("mapping_condition")),
+                term_data.get("precision", term_data.get("mapping_precision")),
                 json.dumps(term_data.get("tags", []), ensure_ascii=False),
-            ),
-        )
+            )
+            if rows:
+                await cursor.execute(
+                    "UPDATE glossary_terms SET term_en = %s, description = %s, expression = %s, "
+                    "mapping_type = %s, mapping_table = %s, mapping_condition = %s, "
+                    "mapping_precision = %s, tags = %s "
+                    "WHERE tenant_id = %s AND domain_name = %s AND id = %s",
+                    (*values, tenant_id, domain["name"], rows[0]["id"]),
+                )
+            else:
+                await cursor.execute(
+                    "INSERT INTO glossary_terms (tenant_id, domain_name, term, term_en, "
+                    "description, expression, mapping_type, mapping_table, mapping_condition, "
+                    "mapping_precision, tags) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (*scope, *values),
+                )
 
     async def delete_glossary_term(self, domain_name: str, term: str) -> None:
         """Delete a glossary term."""
@@ -1156,10 +1181,31 @@ async def init_db(config: dict[str, Any] | None = None) -> MySQLStore:
     """
     cfg = {**DEFAULT_MYSQL_CONFIG, **(config or {})}
 
-    # Create the database if it doesn't exist
-    try:
-        import aiomysql
+    async with temporary_gate("mysql-store-startup"):
+        store = MySQLStore._instance
+        if store is not None and store._initialized:
+            return store
+        if store is None:
+            await _ensure_database(cfg)
+            store = await MySQLStore._open(cfg)
+        else:
+            # A low-level create() caller may have opened the pool before bootstrap.
+            MySQLStore._instance = None
+        try:
+            await store.init_tables()
+            await store.seed_defaults()
+        except BaseException:
+            await store.close()
+            raise
+        store._initialized = True
+        MySQLStore._instance = store
+        return store
 
+
+async def _ensure_database(cfg: dict[str, Any]) -> None:
+    """Existing databases also work with accounts lacking CREATE DATABASE."""
+    temp_conn = None
+    try:
         temp_conn = await aiomysql.connect(
             host=cfg["host"],
             port=cfg["port"],
@@ -1167,19 +1213,17 @@ async def init_db(config: dict[str, Any] | None = None) -> MySQLStore:
             password=cfg["password"],
             charset="utf8mb4",
         )
+        database = cfg["db"].replace("`", "``")
         async with temp_conn.cursor() as cur:
             await cur.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{cfg['db']}` "
+                f"CREATE DATABASE IF NOT EXISTS `{database}` "
                 "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
             )
-        temp_conn.close()
-    except Exception as e:
-        logger.warning("Could not create database: %s. Make sure MySQL is running.", e)
-
-    store = await MySQLStore.create(cfg)
-    await store.init_tables()
-    await store.seed_defaults()
-    return store
+    except Exception:
+        logger.warning("Database creation unavailable. Trying the configured database.")
+    finally:
+        if temp_conn is not None:
+            temp_conn.close()
 
 
 def get_store() -> MySQLStore | None:

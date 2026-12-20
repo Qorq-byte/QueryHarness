@@ -1,0 +1,142 @@
+{
+  "offline_before": {
+    "collected": 4900,
+    "passed": 4899,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "seconds_junit": 439.625,
+    "skipped_suites": [
+      "tests.test_db.test_uvloop_gate"
+    ]
+  },
+  "offline_after": {
+    "collected": 5182,
+    "passed": 5181,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "seconds_junit": 390.077,
+    "skipped_suites": [
+      "tests.test_db.test_uvloop_gate"
+    ]
+  },
+  "real_before": {
+    "collected": 170,
+    "passed": 152,
+    "failed": 3,
+    "error": 2,
+    "skipped": 13,
+    "seconds_junit": 1503.982,
+    "skipped_suites": [
+      "tests.real_db.test_clickhouse",
+      "tests.real_db.test_snowflake",
+      "tests.real_db.test_starrocks",
+      "tests.real_db.test_trino"
+    ]
+  },
+  "real_after": {
+    "collected": 175,
+    "passed": 162,
+    "failed": 0,
+    "error": 0,
+    "skipped": 13,
+    "seconds_junit": 955.243,
+    "skipped_suites": [
+      "tests.real_db.test_clickhouse",
+      "tests.real_db.test_snowflake",
+      "tests.real_db.test_starrocks",
+      "tests.real_db.test_trino"
+    ]
+  },
+  "real_recheck": {
+    "collected": 19,
+    "passed": 19,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0,
+    "seconds_junit": 206.443,
+    "skipped_suites": []
+  },
+  "trends_recheck": {
+    "collected": 103,
+    "passed": 103,
+    "failed": 0,
+    "error": 0,
+    "skipped": 0,
+    "seconds_junit": 11.634,
+    "skipped_suites": []
+  },
+  "offline_delta": {
+    "removed": 0,
+    "added": 282,
+    "added_per_suite": {
+      "tests.test_agents.test_guarded_execution": 9,
+      "tests.test_api.test_api_surface": 4,
+      "tests.test_api.test_document_consistency": 6,
+      "tests.test_api.test_domain_consistency": 6,
+      "tests.test_api.test_frontend_delivery": 3,
+      "tests.test_api.test_learning_api": 8,
+      "tests.test_api.test_llm_startup_readiness": 1,
+      "tests.test_api.test_mcp_catalog": 8,
+      "tests.test_api.test_plan_execution": 25,
+      "tests.test_api.test_query_rules": 4,
+      "tests.test_api.test_session_stream_boundaries": 7,
+      "tests.test_api.test_sql_utility_boundaries": 14,
+      "tests.test_api.test_storage_lifespan": 9,
+      "tests.test_api.test_workspace_access": 3,
+      "tests.test_core.test_sql_validator": 13,
+      "tests.test_db.test_clickhouse_cancellation": 4,
+      "tests.test_db.test_metadata_regression": 8,
+      "tests.test_db.test_real_service_boundary": 4,
+      "tests.test_evaluation.test_synthetic_baseline": 5,
+      "tests.test_harness.test_direct_sql": 13,
+      "tests.test_knowledge.test_domain_schema_link": 5,
+      "tests.test_learning.test_pattern_analyzer": 8,
+      "tests.test_learning.test_query_pair_store": 1,
+      "tests.test_llm.test_router": 24,
+      "tests.test_mcp.test_client_lifetime": 4,
+      "tests.test_nodes.test_generate_sql_node": 4,
+      "tests.test_nodes.test_respond": 3,
+      "tests.test_rag.test_effective_settings": 3,
+      "tests.test_rag.test_index_version_and_clients": 13,
+      "tests.test_security.test_account_boundaries": 30,
+      "tests.test_security.test_direct_entrypoints": 6,
+      "tests.test_security.test_route_permissions": 1,
+      "tests.test_workflow.test_history_limits": 3,
+      "tests.test_workflow.test_plan_runtime": 23
+    }
+  },
+  "real_delta": {
+    "removed": 0,
+    "added": 5,
+    "added_per_suite": {
+      "tests.real_db.test_acceptance": 4,
+      "tests.real_db.test_tenant_mysql_migration": 1
+    }
+  },
+  "realafter2": {
+    "versions": {
+      "server_postgresql": "PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "server_mysql": "8.4.13",
+      "server_immutable_tenant_postgresql": "16.15 (Debian 16.15-1.pgdg13+2)"
+    },
+    "owned_services": 3,
+    "cleaned": 3
+  },
+  "realcheck3": {
+    "versions": {
+      "server_mysql": "8.4.13"
+    },
+    "owned_services": 3,
+    "cleaned": 3
+  },
+  "separate_real": {
+    "passed": 9,
+    "services": {
+      "clickhouse": "25.8.9.20",
+      "starrocks": "4.1.7-b81ff9c",
+      "trino": "484"
+    }
+  }
+}

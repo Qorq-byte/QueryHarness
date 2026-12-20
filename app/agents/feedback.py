@@ -1,12 +1,4 @@
-"""Feedback Agent — validates feedback and writes it to the same store as the REST route.
-
-The REST route ``POST /api/v1/feedback`` persists to MySQL (with an in-memory
-fallback) and feeds the learning collector. This agent shares the MySQL write so
-the two paths cannot disagree about whether feedback was stored; it does not run
-the learning collector, because it has no NL input or session context to build a
-usable sample from. The result reports ``storage`` and ``persisted`` instead of
-implying success either way.
-"""
+"""Validate feedback and share the REST storage and learning record format."""
 
 from __future__ import annotations
 
@@ -38,10 +30,8 @@ class FeedbackAgent(BaseAgent):
 
     Validates the payload, writes the record to the same MySQL store the REST
     route uses when one is configured, and always keeps a process-local copy.
-    The learning pipeline (collector → pattern analyzer → rule candidates) only
-    runs on the REST path, which has the NL input and session context to build a
-    usable sample; this agent reports ``learning_pipeline=False`` rather than
-    implying it ran.
+    Edited SQL is eligible for the local learning queue only when accompanied
+    by the original natural-language question and a system workspace identity.
 
     Usage::
 
@@ -56,7 +46,7 @@ class FeedbackAgent(BaseAgent):
     name = "feedback_processor"
     description = (
         "Collect user feedback (rating, comments, SQL diffs) and persist it to the "
-        "shared feedback store; the learning pipeline itself runs on the REST path."
+        "shared feedback store and submit contextual samples for review."
     )
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
@@ -106,6 +96,11 @@ class FeedbackAgent(BaseAgent):
             if original_sql and final_sql and original_sql != final_sql:
                 diff_ops = self._compute_diff(original_sql, final_sql)
 
+            domain = context.get("domain") or input.get("domain")
+            domain_id = (
+                context.get("domain_id") or input.get("domain_id")
+                or (domain if isinstance(domain, str) else getattr(domain, "name", ""))
+            )
             record = FeedbackRecord(
                 turn_id=turn_id,
                 rating=rating,
@@ -113,13 +108,14 @@ class FeedbackAgent(BaseAgent):
                 original_sql=original_sql,
                 final_sql=final_sql,
                 diff_ops=diff_ops,
-                domain_id=str(context.get("domain_id", "")),
+                domain_id=str(domain_id),
                 timestamp=str(time.time()),
             )
             self._records.append(record)
 
             # Same store the REST route writes to; a missing store is reported,
             # not papered over with an unconditional "recorded".
+            row = self._store_row(record, context, input)
             storage = "process_memory"
             persist_error: str | None = None
             try:
@@ -127,11 +123,19 @@ class FeedbackAgent(BaseAgent):
 
                 store = get_store()
                 if store is not None:
-                    await store.save_feedback(self._store_row(record, context))
+                    await store.save_feedback(row)
                     storage = "mysql"
             except Exception as exc:  # noqa: BLE001 - memory fallback must not fail the call
                 persist_error = f"{type(exc).__name__}: {exc}"
 
+            learned = False
+            if row["nl_input"] and original_sql:
+                try:
+                    from app.learning.feedback_collector import collect_feedback_sample
+
+                    learned = collect_feedback_sample(row)
+                except Exception:
+                    learned = False
             elapsed = (time.perf_counter() - t0) * 1000
             return self._ok(
                 {
@@ -144,7 +148,7 @@ class FeedbackAgent(BaseAgent):
                 latency_ms=round(elapsed, 2),
                 has_diff=len(diff_ops) > 0,
                 persist_error=persist_error,
-                learning_pipeline=False,
+                learning_pipeline=learned,
             )
         except Exception as exc:
             elapsed = (time.perf_counter() - t0) * 1000
@@ -159,6 +163,10 @@ class FeedbackAgent(BaseAgent):
         comment: str = "",
         original_sql: str = "",
         final_sql: str = "",
+        *,
+        nl_input: str = "",
+        domain_id: str = "",
+        session_id: str = "",
     ) -> AgentResult:
         """Record feedback with keyword arguments (convenience wrapper)."""
         return await self.execute(
@@ -169,7 +177,7 @@ class FeedbackAgent(BaseAgent):
                 "original_sql": original_sql,
                 "final_sql": final_sql,
             },
-            {},
+            {"nl_input": nl_input, "domain_id": domain_id, "session_id": session_id},
         )
 
     async def extract_diff(self, original_sql: str, final_sql: str) -> list[dict[str, str]]:
@@ -178,15 +186,20 @@ class FeedbackAgent(BaseAgent):
 
     # ── helpers ────────────────────────────────────────────────────────
 
-    def _store_row(self, record: FeedbackRecord, context: dict[str, Any]) -> dict[str, Any]:
+    def _store_row(
+        self, record: FeedbackRecord, context: dict[str, Any], payload: dict[str, Any],
+    ) -> dict[str, Any]:
         """Map the agent record onto the shape ``MySQLStore.save_feedback`` reads."""
         return {
             # Primary key: a per-process counter would collide after a restart,
             # so the suffix is random.
             "feedback_id": f"fb_agent_{uuid.uuid4().hex[:16]}",
             "query_id": record.turn_id,
-            "session_id": str(context.get("session_id", "")),
-            "nl_input": str(context.get("nl_input", "")),
+            "session_id": str(context.get("session_id") or payload.get("session_id") or ""),
+            "nl_input": str(
+                context.get("nl_input") or payload.get("nl_input")
+                or context.get("query_text") or payload.get("query_text") or ""
+            ).strip(),
             "sql_generated": record.original_sql,
             "sql_final": record.final_sql,
             "rating": record.rating,

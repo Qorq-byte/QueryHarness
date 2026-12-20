@@ -20,8 +20,11 @@ Usage::
 
 from __future__ import annotations
 
+import heapq
 import re
 import sqlite3
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,7 +59,9 @@ def _tokenize(text: str) -> set[str]:
     text when the tokenizer filters everything out (e.g. stopword-only
     queries), so short queries still produce comparable token sets.
     """
-    tokens = set(BM25Tokenizer.tokenize(text))
+    # The language detector always classifies ASCII as English.
+    language = "en" if text.isascii() else "auto"
+    tokens = set(BM25Tokenizer.tokenize(text, language=language))
     if not tokens:
         tokens = set(normalize_query(text).split())
     return tokens
@@ -66,10 +71,8 @@ def jaccard_similarity(a: set[str], b: set[str]) -> float:
     """Jaccard overlap |A∩B| / |A∪B| between two token sets (0.0 if empty)."""
     if not a or not b:
         return 0.0
-    union = a | b
-    if not union:
-        return 0.0
-    return len(a & b) / len(union)
+    overlap = len(a & b)
+    return overlap / (len(a) + len(b) - overlap)
 
 
 # ── Records ────────────────────────────────────────────────────────────
@@ -111,10 +114,15 @@ class PlanHistoryStore:
     """
 
     def __init__(self, db_path: str | Path = ":memory:") -> None:
+        self._lock = threading.Lock()
         self._db_path = str(db_path)
         self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
-        self._create_schema()
+        try:
+            self._create_schema()
+        except Exception:
+            self._conn.close()
+            raise
 
     # ── Schema ───────────────────────────────────────────────────────
 
@@ -142,6 +150,10 @@ class PlanHistoryStore:
             "CREATE INDEX IF NOT EXISTS idx_plan_history_tenant_normalized "
             "ON plan_history (tenant_id, normalized_text)"
         )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_plan_history_tenant_domain "
+            "ON plan_history (tenant_id, domain)"
+        )
         self._conn.commit()
 
     # ── Public API ───────────────────────────────────────────────────
@@ -161,21 +173,16 @@ class PlanHistoryStore:
             domain: Optional domain the query belonged to.
             success: Whether the workflow run succeeded.
         """
-        self._conn.execute(
-            "INSERT INTO plan_history "
-            "(tenant_id, query_text, normalized_text, plan_id, domain, success, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                get_current_tenant_id(),
-                query_text,
-                normalize_query(query_text),
-                plan_id,
-                domain,
-                1 if success else 0,
-                datetime.now(UTC).isoformat(),
-            ),
-        )
-        self._conn.commit()
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO plan_history "
+                "(tenant_id, query_text, normalized_text, plan_id, domain, success, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    get_current_tenant_id(), query_text, normalize_query(query_text),
+                    plan_id, domain, 1 if success else 0, datetime.now(UTC).isoformat(),
+                ),
+            )
 
     def find_similar(
         self,
@@ -201,6 +208,12 @@ class PlanHistoryStore:
         if not normalized or limit <= 0:
             return []
 
+        with self._lock:
+            return self._find_similar(query_text, normalized, domain, limit)
+
+    def _find_similar(
+        self, query_text: str, normalized: str, domain: str | None, limit: int,
+    ) -> list[HistoryRecord]:
         domain_clause = "" if domain is None else " AND domain = ?"
         domain_params: tuple[str, ...] = () if domain is None else (domain,)
         tenant_id = get_current_tenant_id()
@@ -217,43 +230,60 @@ class PlanHistoryStore:
         if len(results) >= limit:
             return results
 
-        # Tier 2: Jaccard token overlap on remaining rows
+        # Tier 2: stream only the fields needed for scoring. The heap retains
+        # at most K entries. Equal scores preserve the most recent IDs first.
         query_tokens = _tokenize(query_text)
-        rows = self._conn.execute(
-            "SELECT * FROM plan_history WHERE tenant_id = ? AND normalized_text != ?"
-            + domain_clause,
-            (tenant_id, normalized, *domain_params),
-        ).fetchall()
 
-        scored: list[tuple[float, int, sqlite3.Row]] = []
-        for row in rows:
-            sim = jaccard_similarity(query_tokens, _tokenize(row["query_text"]))
-            if sim >= JACCARD_THRESHOLD:
-                scored.append((sim, row["id"], row))
-        scored.sort(key=lambda item: (-item[0], -item[1]))
+        def scored() -> Iterator[tuple[float, int]]:
+            cursor = self._conn.execute(
+                "SELECT id, query_text FROM plan_history "
+                "WHERE tenant_id = ? AND normalized_text != ?" + domain_clause,
+                (tenant_id, normalized, *domain_params),
+            )
+            for row_id, text in cursor:
+                similarity = jaccard_similarity(query_tokens, _tokenize(text))
+                if similarity >= JACCARD_THRESHOLD:
+                    yield similarity, row_id
 
-        for sim, _, row in scored[: limit - len(results)]:
-            results.append(self._to_record(row, similarity=round(sim, 4)))
+        best = heapq.nlargest(limit - len(results), scored())
+        if not best:
+            return results
+        # Hydrate only the winning rows. Batch unusually large limits to stay
+        # below the SQLite bind variable limit on older installations.
+        for start in range(0, len(best), 500):
+            batch = best[start:start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            records = self._conn.execute(
+                f"SELECT * FROM plan_history WHERE tenant_id = ? AND id IN ({placeholders})",
+                (tenant_id, *(row_id for _, row_id in batch)),
+            )
+            by_id = {record["id"]: record for record in records}
+            results.extend(
+                self._to_record(by_id[row_id], similarity=round(score, 4))
+                for score, row_id in batch if row_id in by_id
+            )
         return results
 
     def count(self) -> int:
         """Return the total number of recorded entries."""
-        row = self._conn.execute(
-            "SELECT COUNT(*) AS n FROM plan_history WHERE tenant_id = ?",
-            (get_current_tenant_id(),),
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM plan_history WHERE tenant_id = ?",
+                (get_current_tenant_id(),),
+            ).fetchone()
         return int(row["n"])
 
     def clear(self) -> None:
-        """Delete all recorded entries."""
-        self._conn.execute(
-            "DELETE FROM plan_history WHERE tenant_id = ?", (get_current_tenant_id(),)
-        )
-        self._conn.commit()
+        """Delete all recorded entries for the current tenant."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM plan_history WHERE tenant_id = ?", (get_current_tenant_id(),)
+            )
 
     def close(self) -> None:
-        """Close the underlying SQLite connection."""
-        self._conn.close()
+        """Close after any in-flight query or update releases the connection."""
+        with self._lock:
+            self._conn.close()
 
     # ── Helpers ──────────────────────────────────────────────────────
 

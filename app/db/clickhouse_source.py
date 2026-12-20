@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import suppress
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import sqlglot
@@ -22,6 +24,7 @@ class ClickHouseConnection:
     def __init__(self, client: httpx.AsyncClient, database: str) -> None:
         self._client = client
         self.database = database
+        self._replace_running_query = False
 
     @classmethod
     async def connect(cls, config: dict[str, Any]) -> ClickHouseConnection:
@@ -48,11 +51,11 @@ class ClickHouseConnection:
             _, rows = await connection._request(
                 "SELECT getSetting('readonly'), "
                 "getSetting('cancel_http_readonly_queries_on_client_close'), "
-                "getSetting('max_execution_time')",
+                "getSetting('max_execution_time'), getSetting('replace_running_query')",
                 timeout=5,
             )
             if not (
-                len(rows) == 1 and len(rows[0]) == 3
+                len(rows) == 1 and len(rows[0]) == 4
                 and rows[0][0] == 1 and rows[0][1] is True
                 and isinstance(rows[0][2], int | float) and rows[0][2] > 0
             ):
@@ -60,6 +63,7 @@ class ClickHouseConnection:
                     "ClickHouse requires a native read-only profile with cancellation "
                     "and a server execution deadline"
                 )
+            connection._replace_running_query = rows[0][3] == 1
         except BaseException:
             await connection.close()
             raise
@@ -68,10 +72,29 @@ class ClickHouseConnection:
     async def close(self) -> None:
         await self._client.aclose()
 
+    async def _cancel_query(self, query_id: str) -> None:
+        # An HTTP proxy can outlive the client disconnect. A profile that permits
+        # replacement lets the same reader supersede only our own opaque ID.
+        if not self._replace_running_query or self._client.is_closed:
+            return
+        with suppress(httpx.HTTPError, TimeoutError, RuntimeError):
+            async with (
+                asyncio.timeout(2),
+                self._client.stream(
+                    "POST",
+                    "/",
+                    params={"database": self.database, "query_id": query_id},
+                    content="SELECT 1",
+                    timeout=None,
+                ) as response,
+            ):
+                response.raise_for_status()
+
     async def _request(
         self, sql: str, *, timeout: float, parameters: dict[str, str] | None = None
     ) -> tuple[list[str], list[list[Any]]]:
-        params = {"database": self.database, **(parameters or {})}
+        query_id = uuid4().hex
+        params = {**(parameters or {}), "database": self.database, "query_id": query_id}
         payload = bytearray()
         try:
             async with asyncio.timeout(timeout), self._client.stream(
@@ -87,6 +110,9 @@ class ClickHouseConnection:
                     if len(payload) + len(chunk) > _MAX_RESPONSE_BYTES:
                         raise ValueError("ClickHouse result exceeds the response size limit")
                     payload.extend(chunk)
+        except (TimeoutError, asyncio.CancelledError):
+            await self._cancel_query(query_id)
+            raise
         except httpx.HTTPError:
             raise ConnectionError("ClickHouse HTTP query failed") from None
         try:

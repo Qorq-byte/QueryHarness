@@ -47,10 +47,12 @@ Usage::
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.knowledge.schema_graph import expand_foreign_keys as _expand_foreign_keys
+from app.models.domain import DomainConfig
 from app.models.query import SQR
 from app.models.schema import SchemaSnapshot, TableSchema
 
@@ -101,9 +103,8 @@ class SchemaRetriever:
     Args:
         schema_rag: Optional ``SchemaMetadataRAG`` for hybrid search.
             When ``None``, falls back to keyword-only matching.
-        glossary: Optional glossary / term-mapping object (Phase 3).
-            Should expose a ``resolve(term: str) -> list[str]`` method
-            returning candidate table/column names.
+        glossary: Optional DomainConfig or a resolver providing
+            ``resolve(term: str) -> list[str]`` candidate names.
 
     **Configuration** (passed via ``**kwargs`` to ``retrieve()``):
 
@@ -358,52 +359,80 @@ def _resolve_terms(
     glossary: Any | None,
     threshold: float,
 ) -> tuple[dict[str, float], list[dict[str, Any]]]:
-    """Resolve business terms to schema table/column names.
+    """Ground every glossary reference in this request's permitted schema."""
+    tables = {e.name: 0.8 for e in sqr.entities if e.name in schema.tables}
+    columns: dict[tuple[str, str], dict[str, Any]] = {}
+    if glossary is None:
+        return tables, []
 
-    Uses the optional *glossary* if available; otherwise falls back to
-    extracting terms from the SQR entities and target tables.
-    """
-    tables: dict[str, float] = {}
-    columns: list[dict[str, Any]] = []
+    def include_column(name: str, owner: str | None = None) -> None:
+        matches = [
+            (key, col.name)
+            for key, table in schema.tables.items()
+            if not owner or key == owner
+            for col in table.columns
+            if col.name.casefold() == name.casefold()
+        ]
+        if len(matches) == 1:
+            table, column = matches[0]
+            columns[(table, column)] = {"name": column, "table": table, "confidence": 0.85}
 
-    if glossary is not None:
-        # Attempt to resolve via glossary
-        candidates: list[str] = []
-        for entity in sqr.entities:
-            candidates.append(entity.name)
-        # Simple keyword extraction from query
-        for word in query.replace(",", " ").split():
-            word = word.strip()
-            if len(word) >= 2:
-                candidates.append(word)
+    def include_reference(name: str) -> None:
+        if name in schema.tables:
+            tables[name] = 0.85
+        else:
+            owner, _, col = name.rpartition(".")
+            include_column(col, owner or None)
 
-        for term in candidates:
+    if isinstance(glossary, DomainConfig):
+        from sqlglot import exp, parse_one
+        from sqlglot.errors import SqlglotError
+
+        entities = {entity.name.casefold() for entity in sqr.entities}
+        for term in glossary.glossary:
+            mapping = term.mapping
+            if not mapping or not any(
+                text and (text.casefold() in entities or _mentions(query, text))
+                for text in (term.term, term.term_en)
+            ):
+                continue
+            if mapping.table:
+                if mapping.table not in schema.tables:
+                    continue
+                tables[mapping.table] = 0.85
+            if mapping.type == "table_ref" and mapping.expression in schema.tables:
+                tables[mapping.expression] = 0.85
+                continue
+            for expression in (mapping.expression, mapping.condition):
+                if not expression:
+                    continue
+                try:
+                    # Parse metadata only. Literals and aliases cannot invent schema names.
+                    tree = parse_one(f"SELECT {expression}")
+                except (SqlglotError, RecursionError):
+                    continue
+                for column in tree.find_all(exp.Column):
+                    if not column.db and not column.catalog:
+                        include_column(column.name, column.table or mapping.table)
+    elif hasattr(glossary, "resolve"):
+        candidates = [e.name for e in sqr.entities]
+        candidates.extend(word for word in query.replace(",", " ").split() if len(word) >= 2)
+        for candidate in dict.fromkeys(candidates):
             try:
-                resolved: list[str] = glossary.resolve(term) if hasattr(glossary, "resolve") else []
-                for name in resolved:
-                    # Check if it's a table or column
-                    if name in schema.tables:
-                        tables[name] = max(tables.get(name, 0.0), 0.85)
-                    else:
-                        # Try column match
-                        for t_name, t in schema.tables.items():
-                            if t.get_column(name):
-                                columns.append({
-                                    "name": name,
-                                    "table": t_name,
-                                    "confidence": 0.85,
-                                })
-                                break
+                for reference in glossary.resolve(candidate):
+                    include_reference(reference)
             except Exception:
-                pass
-    else:
-        # Fallback: keyword matching on entity names
-        for entity in sqr.entities:
-            name = entity.name
-            if name in schema.tables:
-                tables[name] = max(tables.get(name, 0.0), 0.8)
+                continue
+    return tables, list(columns.values())
 
-    return tables, columns
+
+def _mentions(query: str, term: str) -> bool:
+    """Match Chinese substrings and complete English names, including multiword terms."""
+    if term.isascii():
+        return bool(re.search(
+            rf"(?<![a-zA-Z0-9_]){re.escape(term)}(?![a-zA-Z0-9_])", query, re.IGNORECASE,
+        ))
+    return term.casefold() in query.casefold()
 
 
 # ── Step 4: Keyword matching (shared by analyse and term steps) ───────

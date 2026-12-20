@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     import asyncpg
 
 from app.config.settings import settings
+from app.core.sql_validator import requires_clarification
 from app.db.clickhouse_source import ClickHouseConnection
 from app.db.duckdb_source import DuckDBSourceScopeError, require_source_state
 from app.db.execution_types import CursorConnection, DuckReadConnection, ExecutionResult
@@ -68,20 +69,27 @@ SAFE_KEYWORDS: set[str] = {
 }
 
 
-class ExecuteSQLNode(AgenticNode):
-    """Executes SQL safely, enforcing Harness invariants.
+def _execution_diagnostic(message: str) -> str:
+    """Only allow fixed diagnostic labels into model prompts and execution evidence."""
+    lower = message.lower()
+    for label in (
+        "no such column", "no such table", "unknown column", "does not exist",
+        "doesn't exist", "ambiguous column", "not found", "syntax error", "parse error",
+        "type mismatch", "cannot cast", "division by zero", "timeout", "timed out",
+    ):
+        if label in lower:
+            return f"SQL execution error: {label}"
+    return "SQL execution error"
 
-    - Blocks all write operations by default (read_only invariant).
-    - Enforces max_rows limit (constraints invariant).
-    - Enforces statement_timeout (constraints invariant).
-    - Logs every execution to action history.
-    """
 
-    required_tools = ("execute_read_query",)
-    name = "execute_sql"
-    description = "Safely execute a read-only SQL query and return results"
+class SQLReadExecutor:
+    """Driver and policy checks shared by execution and plan inspection."""
 
-    async def execute(self, input: NodeInput) -> NodeOutput:
+    @staticmethod
+    def is_explain(sql: str) -> bool:
+        return bool(_re.match(r"^\s*EXPLAIN\s", sql, _re.I))
+
+    async def execute_read(self, input: NodeInput) -> NodeOutput:
         from app.db.runtime import lease
 
         conn = input.context.get("connection")
@@ -126,6 +134,12 @@ class ExecuteSQLNode(AgenticNode):
                 result=None,
                 errors=["Empty SQL statement"],
                 metadata={"status": "empty_sql"},
+            )
+
+        if requires_clarification(sql):
+            return NodeOutput(
+                errors=["SQL requires clarification before execution"],
+                metadata={"status": "blocked", "reason": "clarification_required"},
             )
 
         # ── Invariant: read_only check ────────────────────────
@@ -182,19 +196,9 @@ class ExecuteSQLNode(AgenticNode):
         )
 
         try:
-            async_driver = (
-                self._is_asyncpg_connection(conn) or self._is_aiomysql_connection(conn)
-                or isinstance(
-                    conn,
-                    ClickHouseConnection | TrinoConnection | StarRocksConnection
-                    | SnowflakeConnection,
-                )
-            )
             deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
 
             def remaining_timeout() -> int:
-                if not async_driver:
-                    return timeout_ms
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
                     raise TimeoutError("SQL statement deadline exceeded")
@@ -207,17 +211,11 @@ class ExecuteSQLNode(AgenticNode):
             if analyze_plan:
                 plan = self._static_plan_analysis(sql)
 
-            # EXPLAIN execution
             if do_explain:
-                if async_driver:
-                    explain_result = await self._execute_bounded(
-                        conn, sql, 1000, remaining_timeout(), source_version, duckdb_state,
-                        explain=True,
-                    )
-                else:
-                    explain_result = await native_call(
-                        conn, lambda: self._execute_explain(conn, sql, source_version, duckdb_state)
-                    )
+                explain_result = await self._execute_bounded(
+                    conn, sql, min(1000, max_rows), remaining_timeout(), source_version,
+                    duckdb_state, explain=True,
+                )
                 plan = self._parse_explain_output(explain_result, plan)
 
             result = await self._execute_bounded(
@@ -298,6 +296,8 @@ class ExecuteSQLNode(AgenticNode):
             )
         from app.db.runtime import native_call
 
+        if explain:
+            sql = self._explain_statement(conn, sql)
         return await native_call(
             conn, lambda: self._execute_native_bounded(
                 conn, sql, max_rows, timeout_ms, source_version, duckdb_state,
@@ -395,8 +395,13 @@ class ExecuteSQLNode(AgenticNode):
         conn: asyncpg.Connection, sql: str, max_rows: int, *, explain: bool = False,
     ) -> ExecutionResult:
         """Execute SQL on an asyncpg connection."""
-        bounded_sql = (f"EXPLAIN {sql}" if explain else
-                       f"SELECT * FROM ({sql.strip().rstrip(';')}) AS _result LIMIT {max_rows + 1}")
+        if explain:
+            bounded_sql = f"EXPLAIN {sql}"
+        elif SQLReadExecutor.is_explain(sql):
+            bounded_sql = sql
+        else:
+            query_text = sql.strip().rstrip(";")
+            bounded_sql = f"SELECT * FROM ({query_text}) AS _result LIMIT {max_rows + 1}"
         statement = await conn.prepare(bounded_sql)
         columns = [attribute.name for attribute in statement.get_attributes()]
         records = await statement.fetch()
@@ -414,7 +419,7 @@ class ExecuteSQLNode(AgenticNode):
         conn: aiomysql.Connection, sql: str, max_rows: int, *, explain: bool = False,
     ) -> ExecutionResult:
         """Execute a server-capped SELECT, or a separate EXPLAIN, on MySQL."""
-        is_explain = explain or bool(_re.match(r"^\s*EXPLAIN\s", sql, _re.I))
+        is_explain = explain or SQLReadExecutor.is_explain(sql)
         if not is_explain:
             sql = bounded_mysql_query(sql, max_rows + 1)
         cursor = await conn.cursor()
@@ -476,59 +481,27 @@ class ExecuteSQLNode(AgenticNode):
     # ── EXPLAIN support ───────────────────────────────────────────────
 
     @staticmethod
+    def _explain_statement(conn: Any, sql: str) -> str:
+        prefix = "EXPLAIN QUERY PLAN" if isinstance(conn, sqlite3.Connection) else "EXPLAIN"
+        return f"{prefix} {sql}"
+
     def _execute_explain(
-        conn: CursorConnection, sql: str, source_version: int | None = None,
+        self, conn: CursorConnection, sql: str, source_version: int | None = None,
         duckdb_state: DuckDBSourceState | None = None,
     ) -> ExecutionResult:
-        """Execute EXPLAIN for a query and return the plan rows.
+        """Compatibility helper for synchronous native callers."""
+        from app.harness.direct_sql import direct_read_limits
 
-        Uses ``EXPLAIN QUERY PLAN`` for SQLite, ``EXPLAIN`` for others.
-        """
-        # Determine the right EXPLAIN syntax
-        is_sqlite = ExecuteSQLNode._is_sqlite_connection(conn)
-        explain_sql = f"EXPLAIN QUERY PLAN {sql}" if is_sqlite else f"EXPLAIN {sql}"
-
-        if isinstance(conn, sqlite3.Connection) and source_version is not None:
-            # Bound sources must not fall back to an unguarded EXPLAIN on failure.
-            with read_scope(conn, source_version):
-                return ExecuteSQLNode._execute_sqlite(conn, explain_sql, 1000)
-        if ExecuteSQLNode._is_duckdb_connection(conn) and duckdb_state is not None:
-            # A DuckDB cursor is a separate session: bind EXPLAIN to the original handle.
-            native = cast(DuckReadConnection, conn)
-            require_source_state(native, duckdb_state)
-            return ExecuteSQLNode._execute_duckdb(native, explain_sql, 1000)
-
-        try:
-            cursor = conn.cursor()
-            cursor.execute(explain_sql)
-            rows = cursor.fetchall()
-            columns = [d[0] for d in cursor.description] if cursor.description else []
-            return {
-                "columns": columns,
-                "rows": [list(r) for r in rows],
-                "row_count": len(rows),
-                "truncated": False,
-            }
-        except Exception:
-            # Fall back to basic EXPLAIN
-            try:
-                cursor = conn.cursor()
-                cursor.execute(f"EXPLAIN {sql}")
-                rows = cursor.fetchall()
-                columns = [d[0] for d in cursor.description] if cursor.description else []
-                return {
-                    "columns": columns,
-                    "rows": [list(r) for r in rows],
-                    "row_count": len(rows),
-                    "truncated": False,
-                }
-            except Exception:
-                return {
-                    "columns": [],
-                    "rows": [],
-                    "row_count": 0,
-                    "truncated": False,
-                }
+        limits = direct_read_limits(max_rows=1000, explain=True)
+        require_read_query(sql)
+        if requires_clarification(sql):
+            raise ValueError("SQL requires clarification before execution")
+        if self._is_duckdb_connection(conn):
+            cast(Any, conn).execute("SET enable_external_access=false")
+        return self._execute_native_bounded(
+            conn, self._explain_statement(conn, sql), limits["max_rows"],
+            limits["timeout_ms"], source_version, duckdb_state,
+        )
 
     @staticmethod
     def _parse_explain_output(
@@ -651,3 +624,46 @@ class ExecuteSQLNode(AgenticNode):
             has_full_scan=has_full_scan,
             warnings=warnings,
         )
+
+
+class ExecuteSQLNode(AgenticNode, SQLReadExecutor):
+    """Executes SQL safely, enforcing Harness invariants.
+
+    - Blocks all write operations by default (read_only invariant).
+    - Enforces max_rows limit (constraints invariant).
+    - Enforces statement_timeout (constraints invariant).
+    """
+
+    required_tools = ("execute_read_query",)
+    name = "execute_sql"
+    description = "Safely execute a read-only SQL query and return results"
+
+    async def update_context(
+        self, output: NodeOutput, shared_context: dict[str, Any],
+    ) -> dict[str, Any]:
+        context = await super().update_context(output, shared_context)
+        context["execution_error"] = ""
+        if output.errors:
+            context.pop("last_execution", None)
+            context.pop("plan_analysis", None)
+            if output.metadata.get("status") == "execution_error":
+                context["execution_error"] = _execution_diagnostic(output.errors[0])
+        return context
+
+    async def execute(self, input: NodeInput) -> NodeOutput:
+        sql = input.context.get("sql") or input.context.get("primary_sql") or input.query_text
+        if input.config.get("explain") or self.is_explain(sql or ""):
+            from app.harness.direct_sql import DirectSQLPermissionError, direct_read_limits
+
+            try:
+                caps = direct_read_limits(
+                    max_rows=input.config.get("max_rows", 100),
+                    timeout_ms=input.config.get("timeout_ms", 30000),
+                    explain=True,
+                )
+            except DirectSQLPermissionError:
+                return NodeOutput(
+                    errors=["EXPLAIN permission not granted"], metadata={"status": "blocked"},
+                )
+            input = NodeInput(input.query_text, input.context, {**input.config, **caps})
+        return await self.execute_read(input)

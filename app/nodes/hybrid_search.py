@@ -28,6 +28,7 @@ Usage::
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -59,6 +60,7 @@ class HybridSearchOutput:
     # Summary
     total_hits: int = 0
     errors: list[str] = field(default_factory=list)
+    references: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def best_table(self) -> str | None:
@@ -80,6 +82,56 @@ class HybridSearchOutput:
 
 
 # ── Node ───────────────────────────────────────────────────────────────
+
+
+def _text(value: str | None, limit: int) -> str:
+    return " ".join((value or "")[:limit].split())
+
+
+def _reference_context(search: HybridSearchOutput) -> str:
+    """Bound excerpts independently from public citation metadata.
+
+    One excerpt per document prevents overlapping chunks from consuming
+    all the space. Prefer one hit of each kind before adding more.
+    """
+    from itertools import zip_longest
+
+    seen: set[tuple[str, str]] = set()
+    records: list[str] = []
+    remaining = 1500
+
+    def add(kind: str, hit: Any, title: str, text: str = "") -> None:
+        nonlocal remaining
+        key = getattr(hit, "parent_doc_id", "") or hit.doc_id
+        if not key or len(key) > 256 or (kind, key) in seen:
+            return
+        seen.add((kind, key))
+        reference = {
+            "type": kind, "id": key, "title": _text(title, 100),
+            "domain": getattr(hit, "domain", "") or "",
+            "db_id": getattr(hit, "db_id", "") or "",
+        }
+        record = json.dumps(
+            {"type": kind, "id": key, "title": reference["title"], "text": _text(text, 200)},
+            ensure_ascii=False, separators=(",", ":"),
+        )
+        if len(record) <= remaining:
+            remaining -= len(record) + 1
+            search.references.append(reference)
+            records.append(record)
+
+    for doc, metric, table in zip_longest(
+        search.document_results[:3], search.metric_results[:3], search.schema_results[:3],
+    ):
+        if doc is not None:
+            add("document", doc, doc.title, doc.content)
+        if metric is not None:
+            add("metric", metric, metric.name or metric.name_zh,
+                f"{metric.description} {metric.formula}")
+        if table is not None:
+            name = ".".join(filter(None, (table.schema_name, table.table_name, table.column_name)))
+            add("schema", table, name)
+    return "\n".join(records)
 
 
 class HybridSearchNode(BaseNode):
@@ -167,6 +219,7 @@ class HybridSearchNode(BaseNode):
         target: str = config.get("target", "all")
         top_k: int = config.get("top_k", 10)
         db_id: str | None = config.get("db_id")
+        scoped = bool(config.get("scoped"))
         domain: str | None = config.get("domain")
         content_type: str | None = config.get("content_type")
         language: str = config.get("language", "auto")
@@ -175,13 +228,24 @@ class HybridSearchNode(BaseNode):
         errors: list[str] = []
 
         # ── Schema search ──────────────────────────────────────────
-        if target in ("schema", "all") and self.has_schema:
+        if target in ("schema", "all") and self.has_schema and (db_id or not scoped):
             try:
                 output.schema_results = await self._schema_rag.find_relevant_tables(
                     query, top_k=top_k, db_id=db_id, language=language,
                 )
-            except Exception as exc:
-                errors.append(f"Schema search failed: {exc}")
+                if scoped:
+                    schema = input.context.get("schema")
+                    tables = schema.tables if schema else {}
+                    output.schema_results = [
+                        hit for hit in output.schema_results
+                        if hit.db_id == db_id
+                        and (table := tables.get(hit.table_name)) is not None
+                        and (hit.schema_name or "") == (table.schema_name or "")
+                        and (not hit.column_name or table.get_column(hit.column_name) is not None)
+                    ][:top_k]
+            except Exception:
+                output.schema_results = []
+                errors.append("Schema search failed")
 
         # ── Metric search ──────────────────────────────────────────
         if target in ("metrics", "all") and self.has_metrics:
@@ -189,19 +253,36 @@ class HybridSearchNode(BaseNode):
                 output.metric_results = await self._metric_rag.match_metrics(
                     query, top_k=top_k, domain=domain, language=language,
                 )
-            except Exception as exc:
-                errors.append(f"Metric search failed: {exc}")
+                if scoped:
+                    output.metric_results = [
+                        hit for hit in output.metric_results if hit.domain == domain
+                    ][:top_k]
+            except Exception:
+                output.metric_results = []
+                errors.append("Metric search failed")
 
         # ── Document search ────────────────────────────────────────
         if target in ("documents", "all") and self.has_documents:
             try:
-                output.document_results = await self._doc_store.search(
-                    query, top_k=top_k, content_type=content_type,
-                    domain=domain, language=language,
-                )
-            except Exception as exc:
-                errors.append(f"Document search failed: {exc}")
+                # Existing uploads without an explicit domain use the empty string.
+                # None means unrestricted search, so never pass it on the request path.
+                scopes = (domain, "") if scoped and domain == "default" else (domain,)
+                for scope in scopes:
+                    hits = await self._doc_store.search(
+                        query, top_k=top_k, content_type=content_type,
+                        domain=scope, language=language,
+                    )
+                    output.document_results.extend(
+                        hit for hit in hits if not scoped or hit.domain == scope
+                    )
+                if scoped:
+                    output.document_results.sort(key=lambda hit: hit.rrf_score, reverse=True)
+                    del output.document_results[top_k:]
+            except Exception:
+                output.document_results = []
+                errors.append("Document search failed")
 
+        rag_context = _reference_context(output) if scoped else ""
         output.errors = errors
         output.total_hits = (
             len(output.schema_results)
@@ -227,7 +308,7 @@ class HybridSearchNode(BaseNode):
                 "document_hits": len(output.document_results),
                 "errors": errors,
             },
-            context={"hybrid_search_results": output},
+            context={"hybrid_search_results": output, "rag_context": rag_context or None},
         )
 
     async def update_context(

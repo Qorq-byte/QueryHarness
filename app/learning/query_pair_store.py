@@ -412,6 +412,13 @@ class QueryPairStore:
             ).fetchone()
         return row["n"] if row else 0
 
+    async def aclose_embeddings(self) -> None:
+        """Release only the provider this store created, without initializing one."""
+        generator = self._embedding_gen
+        self._embedding_gen = None
+        if generator:
+            await generator.provider.aclose()
+
     def close(self) -> None:
         if self._conn:
             self._conn.close()

@@ -1,14 +1,13 @@
-"""Domain management API endpoints.
-
-See SPEC §6.3 (Domain management API) for the full specification.
-
-Phase 3: Full CRUD — 8 endpoints for domain, glossary, and rule management.
-"""
+"""Domain CRUD. The default tenant uses committed YAML snapshots, others use MySQL."""
 
 from __future__ import annotations
 
+import os
+import re
 from contextlib import suppress
+from dataclasses import asdict
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Literal
 
 import yaml
@@ -16,113 +15,160 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api import tenant_domains
+from app.db.runtime import temporary_gate
 from app.knowledge.domain_manager import DomainManager
-from app.knowledge.glossary import GlossaryManager
-from app.knowledge.rule_engine import RuleEngine
-from app.models.domain import BusinessRule, GlossaryTerm, TermMapping
+from app.models.domain import DomainConfig
+from app.storage.domain_catalog import (
+    DomainCatalogNotFoundError,
+    DomainItemKind,
+    TenantDomainCatalog,
+)
 from app.storage.mysql_store import MySQLStore, get_store
 
 router = APIRouter()
-
-# ── Module-level singletons ──────────────────────────────────────────────
-
 DOMAINS_DIR = Path("app/config/domains")
-
 _domain_manager = DomainManager(str(DOMAINS_DIR), auto_load=True)
-_glossary_manager = GlossaryManager(domain_manager=_domain_manager)
-_rule_engine = RuleEngine(domain_manager=_domain_manager)
-
-# Load glossary and rules from domain YAML files on startup
-_glossary_manager.load_from_domains()
-_rule_engine.load_from_domains()
-
-
-# ── YAML persistence helper ──────────────────────────────────────────────
 
 
 def _validate_domain_name(domain_id: str) -> None:
-    import re
-
     if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}", domain_id):
         raise HTTPException(status_code=422, detail="Invalid domain identifier")
 
 
 def _safe_domain_path(domain_id: str) -> Path:
     _validate_domain_name(domain_id)
-    target = (DOMAINS_DIR / f"{domain_id}.yml").resolve()
-    if target.parent != DOMAINS_DIR.resolve():
+    target = DOMAINS_DIR / f"{domain_id}.yml"
+    if target.is_symlink() or target.resolve().parent != DOMAINS_DIR.resolve():
         raise HTTPException(status_code=422, detail="Invalid domain path")
     return target
 
 
-def _persist_domain_yaml(domain_id: str) -> None:
-    """Persist the current in-memory domain state (glossary + rules) back to YAML."""
-    yaml_path = _safe_domain_path(domain_id)
-    if not yaml_path.exists():
-        return
+def _current(domain_id: str) -> DomainConfig:
+    domain = _domain_manager.get(domain_id)
+    if domain is None:
+        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
+    return domain
 
+
+def _read_domain(domain_id: str) -> dict[str, Any]:
+    """Work on a private copy, retaining extensions unknown to this API."""
+    _current(domain_id)
+    path = _safe_domain_path(domain_id)
     try:
-        with open(yaml_path, encoding="utf-8") as f:
-            current: dict[str, Any] = yaml.safe_load(f) or {}
-    except OSError:
-        return
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise HTTPException(status_code=500, detail="Cannot read domain configuration") from exc
+    if not isinstance(data, dict) or data.get("name") != domain_id:
+        raise HTTPException(status_code=409, detail="Domain configuration does not match")
+    return data
 
-    # Serialize glossary terms
-    terms = _glossary_manager.list_all(domain=domain_id)
-    current["glossary"] = []
-    for t in terms:
-        g_entry: dict[str, Any] = {
-            "term": t.term,
-            "term_en": t.term_en,
-            "description": t.description,
-        }
-        if t.mapping:
-            g_entry["mapping"] = {
-                "expression": t.mapping.expression,
-                "type": t.mapping.type,
-            }
-            if t.mapping.table:
-                g_entry["mapping"]["table"] = t.mapping.table
-            if t.mapping.condition:
-                g_entry["mapping"]["condition"] = t.mapping.condition
-            if t.mapping.precision is not None:
-                g_entry["mapping"]["precision"] = t.mapping.precision
-        if t.tags:
-            g_entry["tags"] = t.tags
-        current["glossary"].append(g_entry)
 
-    # Serialize rules
-    rules = _rule_engine.list_all(domain=domain_id)
-    current["rules"] = []
-    for r in rules:
-        r_entry: dict[str, Any] = {
-            "id": r.id,
-            "description": r.description,
-        }
-        if r.pattern:
-            r_entry["pattern"] = r.pattern
-        if r.enforce:
-            r_entry["enforce"] = r.enforce
-        if r.sql_template:
-            r_entry["sql_template"] = r.sql_template
-        current["rules"].append(r_entry)
-
+def _commit(data: dict[str, Any], *, create: bool = False) -> DomainConfig:
+    """Publish only after a validated, complete file has been committed."""
+    path = _safe_domain_path(data["name"])
+    temporary: Path | None = None
     try:
-        with open(yaml_path, "w", encoding="utf-8") as f:
-            yaml.dump(current, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
-    except OSError:
-        pass
-
-
-# ── MySQL store helper ───────────────────────────────────────────────────
+        domain = DomainManager.from_mapping(data)
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as out:
+            temporary = Path(out.name)
+            yaml.safe_dump(data, out, allow_unicode=True, sort_keys=False)
+            out.flush()
+            os.fsync(out.fileno())
+        if create:
+            # Never replace an unparsed or concurrently created file.
+            os.link(temporary, path)
+        else:
+            os.replace(temporary, path)
+            temporary = None
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail="Domain already exists") from exc
+    except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError) as exc:
+        raise HTTPException(status_code=500, detail="Cannot save domain configuration") from exc
+    finally:
+        if temporary is not None:
+            with suppress(OSError):
+                temporary.unlink()
+    _domain_manager.publish(domain)
+    return domain
 
 
 def _get_store() -> MySQLStore | None:
-    """Return the singleton MySQLStore instance, or None if not available."""
     return get_store()
 
 
-# ── Request / Response models ────────────────────────────────────────────
+async def _mirror(
+    domain: DomainConfig,
+    result: dict[str, Any],
+    kind: DomainItemKind | None = None,
+    fields: dict[str, Any] | None = None,
+    previous: str | None = None,
+) -> None:
+    """Keep optional MySQL data in sync without masking a committed YAML write."""
+    store = _get_store()
+    result["persistence"] = "yaml"
+    result["warnings"] = []
+    if store is None:
+        return
+    try:
+        if kind is None and result["status"] == "deleted":
+            await store.delete_domain(domain.name)
+        else:
+            if kind is None or await store.get_domain(domain.name) is None:
+                await store.save_domain({
+                    "name": domain.name,
+                    "label_zh": domain.label.get("zh", ""),
+                    "label_en": domain.label.get("en", ""),
+                    "description_zh": domain.description.get("zh", ""),
+                    "description_en": domain.description.get("en", ""),
+                    "keywords": domain.keywords,
+                    "databases": domain.databases,
+                    "timezone": domain.timezone,
+                    "currency": domain.currency,
+                    "is_active": _domain_manager.active_name == domain.name,
+                }, create_only=kind is not None or result["status"] == "created")
+            if kind is not None:
+                catalog = TenantDomainCatalog(store)
+                try:
+                    await catalog.write_item(domain.name, kind, fields, current_key=previous)
+                except DomainCatalogNotFoundError:
+                    # Built-in domains can predate their SQL mirror.
+                    if fields is not None:
+                        await catalog.write_item(domain.name, kind, fields)
+        result["persistence"] = "yaml+mysql"
+    except Exception:
+        result["warnings"].append("Domain saved locally. MySQL mirror update failed.")
+
+
+async def _sync_metrics(
+    domain: DomainConfig,
+    result: dict[str, Any],
+    kind: DomainItemKind | None = None,
+    previous: str | None = None,
+    index: int | None = None,
+) -> None:
+    from app.rag import get_metric_rag
+    from app.rag.converters import business_rule_to_metric_doc, glossary_term_to_metric_doc
+
+    try:
+        rag = get_metric_rag()
+        if kind is None:
+            rag.delete_domain_metrics(domain.name)
+        else:
+            prefix = "glossary" if kind == "term" else "rule"
+            old_id = f"{prefix}.{domain.name}.{previous}" if previous is not None else None
+            if index is not None:
+                doc = (
+                    glossary_term_to_metric_doc(domain.glossary[index], domain.name)
+                    if kind == "term"
+                    else business_rule_to_metric_doc(domain.rules[index], domain.name)
+                )
+                await rag.index_metrics([doc], replace_id=old_id)
+            elif old_id is not None:
+                rag.delete_metric(old_id)
+        result["rag_indexed"] = True
+    except Exception:
+        result["rag_indexed"] = False
+        result["warnings"].append("Domain saved. Search index refresh required.")
 
 
 class DomainCreateRequest(BaseModel):
@@ -193,40 +239,6 @@ async def list_domains() -> dict[str, Any]:
     """List all available domains with their configurations."""
     if tenant_domains.uses_mysql_catalog():
         return await tenant_domains.list_domains()
-    # Try MySQL first
-    store = _get_store()
-    if store is not None:
-        try:
-            mysql_domains = await store.get_domains()
-            db_domains: list[dict[str, Any]] = []
-            for row in mysql_domains:
-                db_domains.append(
-                    {
-                        "name": row.get("name", ""),
-                        "label": {"zh": row.get("label_zh", ""), "en": row.get("label_en", "")},
-                        "description": {
-                            "zh": row.get("description_zh", ""),
-                            "en": row.get("description_en", ""),
-                        },
-                        "keywords": row.get("keywords", []),
-                        "databases": [],
-                        "timezone": row.get("timezone", "UTC"),
-                        "currency": row.get("currency", "USD"),
-                        "glossary_count": 0,
-                        "rules_count": 0,
-                        "is_active": bool(row.get("is_active", False)),
-                    }
-                )
-            active_row = next((d for d in db_domains if d["is_active"]), None)
-            return {
-                "domains": db_domains,
-                "active": active_row["name"] if active_row else _domain_manager.active_name,
-                "total": len(db_domains),
-            }
-        except Exception:
-            pass  # Fall through to YAML
-
-    # Fallback to YAML
     domains: list[dict[str, Any]] = []
     for name in sorted(_domain_manager.list_all()):
         cfg = _domain_manager.get(name)
@@ -254,691 +266,191 @@ async def list_domains() -> dict[str, Any]:
     }
 
 
-# ── POST /domains — create a new domain ──────────────────────────────────
-
-
 @router.post("/domains", status_code=201)
 async def create_domain(req: DomainCreateRequest) -> dict[str, Any]:
-    """Create a new domain and persist it as a YAML file."""
     name = req.name.strip()
+    _validate_domain_name(name)
     if tenant_domains.uses_mysql_catalog():
-        _validate_domain_name(name)
         return await tenant_domains.create_domain(name, req.model_dump())
-
-    # Check for duplicates
-    if name in _domain_manager:
-        raise HTTPException(status_code=409, detail=f"Domain '{name}' already exists")
-
-    # Build domain YAML structure
-    domain_data: dict[str, Any] = {
-        "name": name,
-        "label": {"zh": req.label_zh or name, "en": req.label_en or name},
-        "description": {
-            "zh": req.description_zh or "",
-            "en": req.description_en or "",
-        },
-        "databases": req.databases,
-        "keywords": req.keywords,
-        "timezone": req.timezone,
-        "currency": req.currency,
-        "glossary": [],
-        "rules": [],
-    }
-
-    # Write to disk
-    yaml_path = _safe_domain_path(name)
-    try:
-        with open(yaml_path, "w", encoding="utf-8") as f:
-            yaml.dump(domain_data, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
-    except OSError as e:
-        raise HTTPException(status_code=500, detail=f"Failed to write domain file: {e}") from e
-
-    # Reload
-    _domain_manager.reload()
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.save_domain(
-                {
-                    "name": name,
-                    "label_zh": req.label_zh or name,
-                    "label_en": req.label_en or name,
-                    "description_zh": req.description_zh or "",
-                    "description_en": req.description_en or "",
-                    "keywords": req.keywords,
-                    "timezone": req.timezone,
-                    "currency": req.currency,
-                    "is_active": False,
-                }
-            )
-
-    return {"status": "created", "name": name, "path": str(yaml_path)}
-
-
-# ── PUT /domains/{id} — update a domain ──────────────────────────────────
+    async with temporary_gate(("domain-write", name.casefold())):
+        if any(name.casefold() == old.casefold() for old in _domain_manager.list_all()):
+            raise HTTPException(status_code=409, detail=f"Domain '{name}' already exists")
+        domain = _commit({
+            "name": name,
+            "label": {"zh": req.label_zh or name, "en": req.label_en or name},
+            "description": {"zh": req.description_zh, "en": req.description_en},
+            "databases": req.databases,
+            "keywords": req.keywords,
+            "timezone": req.timezone,
+            "currency": req.currency,
+            "glossary": [],
+            "rules": [],
+        }, create=True)
+        result = {"status": "created", "name": name, "path": f"{name}.yml"}
+        await _mirror(domain, result)
+        return result
 
 
 @router.put("/domains/{domain_id}")
 async def update_domain(domain_id: str, req: DomainUpdateRequest) -> dict[str, Any]:
-    """Update an existing domain's configuration.
-
-    Only supplied fields are updated; omitted fields keep their current values.
-    """
     domain_id = domain_id.strip()
+    changes = req.model_dump(exclude_none=True)
     if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.update_domain(domain_id, req.model_dump(exclude_none=True))
-
-    cfg = _domain_manager.get(domain_id)
-    if cfg is None:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    yaml_path = _safe_domain_path(domain_id)
-    if not yaml_path.exists():
-        raise HTTPException(status_code=404, detail=f"Domain file for '{domain_id}' not found")
-
-    # Read current YAML
-    try:
-        with open(yaml_path, encoding="utf-8") as f:
-            current: dict[str, Any] = yaml.safe_load(f) or {}
-    except OSError as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read domain file: {e}") from e
-
-    # Apply partial updates
-    if req.label_zh is not None:
-        current.setdefault("label", {})["zh"] = req.label_zh
-    if req.label_en is not None:
-        current.setdefault("label", {})["en"] = req.label_en
-    if req.description_zh is not None:
-        current.setdefault("description", {})["zh"] = req.description_zh
-    if req.description_en is not None:
-        current.setdefault("description", {})["en"] = req.description_en
-    if req.databases is not None:
-        current["databases"] = req.databases
-    if req.keywords is not None:
-        current["keywords"] = req.keywords
-    if req.timezone is not None:
-        current["timezone"] = req.timezone
-    if req.currency is not None:
-        current["currency"] = req.currency
-
-    # Write back
-    try:
-        with open(yaml_path, "w", encoding="utf-8") as f:
-            yaml.dump(current, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
-    except OSError as e:
-        raise HTTPException(status_code=500, detail=f"Failed to write domain file: {e}") from e
-
-    # Reload
-    _domain_manager.reload()
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.save_domain(
-                {
-                    "name": domain_id,
-                    "label_zh": current.get("label", {}).get("zh", ""),
-                    "label_en": current.get("label", {}).get("en", ""),
-                    "description_zh": current.get("description", {}).get("zh", ""),
-                    "description_en": current.get("description", {}).get("en", ""),
-                    "keywords": current.get("keywords", []),
-                    "timezone": current.get("timezone", "Asia/Shanghai"),
-                    "currency": current.get("currency", "CNY"),
-                    "is_active": _domain_manager.active_name == domain_id,
-                }
-            )
-
-    updated = _domain_manager.get(domain_id)
-    return {
-        "status": "updated",
-        "name": domain_id,
-        "label": updated.label if updated else {},
-        "keywords": updated.keywords if updated else [],
-    }
-
-
-# ── GET /domains/{id}/glossary — list glossary terms ─────────────────────
-
-
-@router.get("/domains/{domain_id}/glossary")
-async def list_glossary(domain_id: str) -> dict[str, Any]:
-    """List all glossary terms for a domain."""
-    domain_id = domain_id.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.list_items(domain_id, "term")
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    # Try MySQL first
-    store = _get_store()
-    if store is not None:
-        try:
-            mysql_terms = await store.get_glossary_terms(domain_id)
-            if mysql_terms:
-                return {
-                    "domain": domain_id,
-                    "terms": [
-                        {
-                            "term": t.get("term", ""),
-                            "term_en": t.get("term_en", ""),
-                            "description": t.get("description", ""),
-                            "mapping": {
-                                "expression": t.get("expression", ""),
-                                "type": t.get("mapping_type", "derived_column"),
-                                "table": "",
-                            }
-                            if t.get("expression")
-                            else None,
-                            "tags": t.get("tags", []),
-                        }
-                        for t in mysql_terms
-                    ],
-                    "total": len(mysql_terms),
-                }
-        except Exception:
-            pass
-
-    terms = _glossary_manager.list_all(domain=domain_id)
-    return {
-        "domain": domain_id,
-        "terms": [
-            {
-                "term": t.term,
-                "term_en": t.term_en,
-                "description": t.description,
-                "mapping": {
-                    "expression": t.mapping.expression,
-                    "type": t.mapping.type,
-                    "table": t.mapping.table,
-                }
-                if t.mapping
-                else None,
-                "tags": t.tags,
-            }
-            for t in terms
-        ],
-        "total": len(terms),
-    }
-
-
-# ── POST /domains/{id}/glossary — add a glossary term ────────────────────
-
-
-@router.post("/domains/{domain_id}/glossary", status_code=201)
-async def add_glossary_term(domain_id: str, req: TermAddRequest) -> dict[str, Any]:
-    """Add a new glossary term to a domain."""
-    domain_id = domain_id.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(domain_id, "term", req.model_dump())
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    # Check for duplicate
-    existing = _glossary_manager.get(req.term, domain=domain_id)
-    if existing is not None:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Term '{req.term}' already exists in domain '{domain_id}'",
-        )
-
-    # Build mapping if expression is provided
-    mapping = None
-    if req.expression:
-        mapping = TermMapping(
-            expression=req.expression,
-            type=req.mapping_type,
-            table=req.table,
-            condition=req.condition,
-            precision=req.precision,
-        )
-
-    term = GlossaryTerm(
-        term=req.term,
-        term_en=req.term_en,
-        description=req.description,
-        mapping=mapping,
-        tags=req.tags,
-    )
-
-    _glossary_manager.add(term, domain=domain_id)
-    _persist_domain_yaml(domain_id)
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.save_glossary_term(
-                domain_id,
-                {
-                    "term": req.term,
-                    "term_en": req.term_en,
-                    "description": req.description,
-                    "expression": req.expression,
-                    "mapping_type": req.mapping_type,
-                    "tags": req.tags,
-                },
-            )
-
-    # Sync to MetricRAG
-    _sync_glossary_term_to_rag(term, domain_id)
-
-    return {
-        "status": "created",
-        "domain": domain_id,
-        "term": req.term,
-    }
-
-
-# ── PUT /domains/{id}/glossary/{term} — update a glossary term ───────────
-
-
-@router.put("/domains/{domain_id}/glossary/{term}")
-async def update_glossary_term(domain_id: str, term: str, req: TermAddRequest) -> dict[str, Any]:
-    """Update an existing glossary term in a domain."""
-    domain_id = domain_id.strip()
-    term = term.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(
-            domain_id, "term", req.model_dump(), current_key=term,
-        )
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    existing = _glossary_manager.get(term, domain=domain_id)
-    if existing is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Term '{term}' not found in domain '{domain_id}'",
-        )
-
-    # Build mapping if expression is provided
-    mapping = None
-    if req.expression:
-        mapping = TermMapping(
-            expression=req.expression,
-            type=req.mapping_type,
-            table=req.table,
-            condition=req.condition,
-            precision=req.precision,
-        )
-
-    updated_term = GlossaryTerm(
-        term=req.term,
-        term_en=req.term_en,
-        description=req.description,
-        mapping=mapping,
-        tags=req.tags,
-    )
-
-    # If term name changed, delete old and add new
-    if req.term != term:
-        _glossary_manager.delete(term, domain=domain_id)
-        _glossary_manager.add(updated_term, domain=domain_id)
-    else:
-        _glossary_manager.update(
-            term,
-            {
-                "term_en": req.term_en,
-                "description": req.description,
-                "mapping": mapping,
-                "tags": req.tags,
-            },
-            domain=domain_id,
-        )
-
-    _persist_domain_yaml(domain_id)
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        try:
-            if req.term != term:
-                await store.delete_glossary_term(domain_id, term)
-            await store.save_glossary_term(
-                domain_id,
-                {
-                    "term": req.term,
-                    "term_en": req.term_en,
-                    "description": req.description,
-                    "expression": req.expression,
-                    "mapping_type": req.mapping_type,
-                    "tags": req.tags,
-                },
-            )
-        except Exception:
-            pass
-
-    # Sync to MetricRAG
-    if req.term != term:
-        _remove_metric_from_rag(f"glossary.{domain_id}.{term}", domain_id)
-    _sync_glossary_term_to_rag(updated_term, domain_id)
-
-    return {
-        "status": "updated",
-        "domain": domain_id,
-        "term": req.term,
-    }
-
-
-# ── DELETE /domains/{id} — delete a domain ───────────────────────────────
+        return await tenant_domains.update_domain(domain_id, changes)
+    async with temporary_gate(("domain-write", domain_id.casefold())):
+        data = _read_domain(domain_id)
+        for field, value in changes.items():
+            if field.startswith(("label_", "description_")):
+                key, lang = field.split("_")
+                data.setdefault(key, {})[lang] = value
+            else:
+                data[field] = value
+        domain = _commit(data)
+        result = {
+            "status": "updated", "name": domain.name,
+            "label": domain.label, "keywords": domain.keywords,
+        }
+        await _mirror(domain, result)
+        return result
 
 
 @router.delete("/domains/{domain_id}")
 async def delete_domain(domain_id: str) -> dict[str, Any]:
-    """Delete a domain and its YAML file."""
     domain_id = domain_id.strip()
     if tenant_domains.uses_mysql_catalog():
         return await tenant_domains.delete_domain(domain_id)
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    yaml_path = _safe_domain_path(domain_id)
-    try:
-        if yaml_path.exists():
-            yaml_path.unlink()
-    except OSError as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete domain file: {e}") from e
-
-    # Clear in-memory state
-    _glossary_manager.clear(domain=domain_id)
-    _rule_engine.clear(domain=domain_id)
-    _domain_manager.reload()
-
-    # Delete from MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.delete_domain(domain_id)
-
-    # Clean up MetricRAG for this domain
-    try:
-        import contextlib
-
-        from app.rag import get_metric_rag
-
-        rag = get_metric_rag()
-        with contextlib.suppress(Exception):
-            rag._lancedb.delete("metrics", f"domain = '{domain_id}'")
-        with contextlib.suppress(Exception):
-            rag._bm25.delete_by_field("metrics", "domain", domain_id)
-    except Exception:
-        pass
-
-    return {"status": "deleted", "domain": domain_id}
+    async with temporary_gate(("domain-write", domain_id.casefold())):
+        domain = _current(domain_id)
+        _read_domain(domain_id)
+        try:
+            _safe_domain_path(domain_id).unlink()
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail="Cannot remove domain") from exc
+        _domain_manager.remove(domain_id)
+        result = {"status": "deleted", "domain": domain_id}
+        await _mirror(domain, result)
+        await _sync_metrics(domain, result)
+        return result
 
 
-# ── DELETE /domains/{id}/glossary/{term} — delete a glossary term ────────
+def _term_data(req: TermAddRequest) -> dict[str, Any]:
+    data = req.model_dump(include={"term", "term_en", "description", "tags"})
+    if req.expression or req.table or req.condition or req.precision is not None:
+        data["mapping"] = {
+            "type": req.mapping_type,
+            **req.model_dump(include={"expression", "table", "condition", "precision"},
+                             exclude_none=True),
+        }
+    return data
 
 
-@router.delete("/domains/{domain_id}/glossary/{term}")
-async def delete_glossary_term(domain_id: str, term: str) -> dict[str, Any]:
-    """Delete a glossary term from a domain and persist to YAML."""
+async def _write_item(
+    domain_id: str, kind: DomainItemKind,
+    req: TermAddRequest | RuleAddRequest | None, previous: str | None = None,
+) -> dict[str, Any]:
     domain_id = domain_id.strip()
-    term = term.strip()
+    previous = previous.strip() if previous is not None else None
+    section, key = ("glossary", "term") if kind == "term" else ("rules", "id")
+    fields = req.model_dump() if req else None
+    identifier = fields[key].strip() if fields else previous
+    if not identifier:
+        raise HTTPException(status_code=422, detail="Item identifier required")
+    if fields:
+        fields[key] = identifier
     if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(domain_id, "term", None, current_key=term)
+        return await tenant_domains.write_item(domain_id, kind, fields, current_key=previous)
 
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
+    async with temporary_gate(("domain-write", domain_id.casefold())):
+        data = _read_domain(domain_id)
+        items = data.get(section) or []
+        data[section] = items
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get(key), str) for item in items
+        ):
+            raise HTTPException(status_code=409, detail="Invalid domain item identifiers")
+        matches = [i for i, item in enumerate(items) if item[key] == previous]
+        if previous is not None and not matches:
+            raise HTTPException(status_code=404, detail=f"{kind.capitalize()} not found")
+        position = matches[0] if matches else len(items)
+        if len(matches) > 1 or any(
+            i != position and str(item.get(key, "")).casefold() == identifier.casefold()
+            for i, item in enumerate(items)
+        ):
+            raise HTTPException(status_code=409, detail=f"{kind.capitalize()} already exists")
 
-    existing = _glossary_manager.get(term, domain=domain_id)
-    if existing is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Term '{term}' not found in domain '{domain_id}'",
-        )
+        if req is None:
+            del items[position]
+            status = "deleted"
+        else:
+            entry = _term_data(req) if isinstance(req, TermAddRequest) else req.model_dump()
+            entry[key] = identifier
+            if previous is None:
+                items.append(entry)
+                status = "created"
+            else:
+                # Retain application-specific metadata on existing items.
+                extras = {k: v for k, v in items[position].items() if k != "mapping"}
+                items[position] = {**extras, **entry}
+                status = "updated"
+        domain = _commit(data)
+        result = {
+            "status": status, "domain": domain_id,
+            "term" if kind == "term" else "rule_id": identifier,
+        }
+        await _mirror(domain, result, kind, fields, previous)
+        await _sync_metrics(domain, result, kind, previous, position if req else None)
+        return result
 
-    _glossary_manager.delete(term, domain=domain_id)
-    _persist_domain_yaml(domain_id)
 
-    # Delete from MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.delete_glossary_term(domain_id, term)
-
-    # Remove from MetricRAG
-    _remove_metric_from_rag(f"glossary.{domain_id}.{term}", domain_id)
-
-    return {"status": "deleted", "domain": domain_id, "term": term}
-
-
-# ── GET /domains/{id}/rules — list business rules ────────────────────────
+@router.get("/domains/{domain_id}/glossary")
+async def list_glossary(domain_id: str) -> dict[str, Any]:
+    domain_id = domain_id.strip()
+    if tenant_domains.uses_mysql_catalog():
+        return await tenant_domains.list_items(domain_id, "term")
+    terms = [asdict(term) for term in _current(domain_id).glossary]
+    return {"domain": domain_id, "terms": terms, "total": len(terms)}
 
 
 @router.get("/domains/{domain_id}/rules")
 async def list_rules(domain_id: str) -> dict[str, Any]:
-    """List all business rules for a domain."""
     domain_id = domain_id.strip()
     if tenant_domains.uses_mysql_catalog():
         return await tenant_domains.list_items(domain_id, "rule")
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    # Try MySQL first
-    store = _get_store()
-    if store is not None:
-        try:
-            mysql_rules = await store.get_rules(domain_id)
-            if mysql_rules:
-                return {
-                    "domain": domain_id,
-                    "rules": [
-                        {
-                            "id": r.get("rule_id", ""),
-                            "description": r.get("description", ""),
-                            "pattern": r.get("pattern", ""),
-                            "enforce": r.get("enforce", []),
-                            "sql_template": r.get("sql_template", ""),
-                        }
-                        for r in mysql_rules
-                    ],
-                    "total": len(mysql_rules),
-                }
-        except Exception:
-            pass
-
-    rules = _rule_engine.list_all(domain=domain_id)
-    return {
-        "domain": domain_id,
-        "rules": [
-            {
-                "id": r.id,
-                "description": r.description,
-                "pattern": r.pattern,
-                "enforce": r.enforce,
-                "sql_template": r.sql_template,
-            }
-            for r in rules
-        ],
-        "total": len(rules),
-    }
+    rules = [
+        {k: v for k, v in asdict(rule).items() if k != "domain_id"}
+        for rule in _current(domain_id).rules
+    ]
+    return {"domain": domain_id, "rules": rules, "total": len(rules)}
 
 
-# ── POST /domains/{id}/rules — add a business rule ───────────────────────
+@router.post("/domains/{domain_id}/glossary", status_code=201)
+async def add_glossary_term(domain_id: str, req: TermAddRequest) -> dict[str, Any]:
+    return await _write_item(domain_id, "term", req)
+
+
+@router.put("/domains/{domain_id}/glossary/{term}")
+async def update_glossary_term(domain_id: str, term: str, req: TermAddRequest) -> dict[str, Any]:
+    return await _write_item(domain_id, "term", req, term)
+
+
+@router.delete("/domains/{domain_id}/glossary/{term}")
+async def delete_glossary_term(domain_id: str, term: str) -> dict[str, Any]:
+    return await _write_item(domain_id, "term", None, term)
 
 
 @router.post("/domains/{domain_id}/rules", status_code=201)
 async def add_rule(domain_id: str, req: RuleAddRequest) -> dict[str, Any]:
-    """Add a new business rule to a domain."""
-    domain_id = domain_id.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(domain_id, "rule", req.model_dump())
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    # Check for duplicate
-    existing = _rule_engine.get(req.id, domain=domain_id)
-    if existing is not None:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Rule '{req.id}' already exists in domain '{domain_id}'",
-        )
-
-    rule = BusinessRule(
-        id=req.id,
-        description=req.description,
-        pattern=req.pattern,
-        enforce=req.enforce,
-        sql_template=req.sql_template,
-        domain_id=domain_id,
-    )
-
-    _rule_engine.add(rule, domain=domain_id)
-    _persist_domain_yaml(domain_id)
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.save_rule(
-                domain_id,
-                {
-                    "rule_id": req.id,
-                    "description": req.description,
-                    "pattern": req.pattern,
-                    "enforce": req.enforce,
-                    "sql_template": req.sql_template,
-                },
-            )
-
-    # Sync to MetricRAG
-    _sync_rule_to_rag(rule, domain_id)
-
-    return {
-        "status": "created",
-        "domain": domain_id,
-        "rule_id": req.id,
-    }
-
-
-# ── PUT /domains/{id}/rules/{rule_id} — update a business rule ───────────
+    return await _write_item(domain_id, "rule", req)
 
 
 @router.put("/domains/{domain_id}/rules/{rule_id}")
 async def update_rule(domain_id: str, rule_id: str, req: RuleAddRequest) -> dict[str, Any]:
-    """Update an existing business rule in a domain."""
-    domain_id = domain_id.strip()
-    rule_id = rule_id.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(
-            domain_id, "rule", req.model_dump(), current_key=rule_id,
-        )
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    existing = _rule_engine.get(rule_id, domain=domain_id)
-    if existing is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Rule '{rule_id}' not found in domain '{domain_id}'",
-        )
-
-    updated_rule = BusinessRule(
-        id=req.id,
-        description=req.description,
-        pattern=req.pattern,
-        enforce=req.enforce,
-        sql_template=req.sql_template,
-        domain_id=domain_id,
-    )
-
-    # If rule ID changed, delete old and add new
-    if req.id != rule_id:
-        _rule_engine.delete(rule_id, domain=domain_id)
-        _rule_engine.add(updated_rule, domain=domain_id)
-    else:
-        _rule_engine.update(
-            rule_id,
-            {
-                "description": req.description,
-                "pattern": req.pattern,
-                "enforce": req.enforce,
-                "sql_template": req.sql_template,
-            },
-            domain=domain_id,
-        )
-
-    _persist_domain_yaml(domain_id)
-
-    # Persist to MySQL
-    store = _get_store()
-    if store is not None:
-        try:
-            if req.id != rule_id:
-                await store.delete_rule(domain_id, rule_id)
-            await store.save_rule(
-                domain_id,
-                {
-                    "rule_id": req.id,
-                    "description": req.description,
-                    "pattern": req.pattern,
-                    "enforce": req.enforce,
-                    "sql_template": req.sql_template,
-                },
-            )
-        except Exception:
-            pass
-
-    # Sync to MetricRAG
-    if req.id != rule_id:
-        _remove_metric_from_rag(f"rule.{domain_id}.{rule_id}", domain_id)
-    _sync_rule_to_rag(updated_rule, domain_id)
-
-    return {
-        "status": "updated",
-        "domain": domain_id,
-        "rule_id": req.id,
-    }
-
-
-# ── DELETE /domains/{id}/rules/{rule_id} — delete a business rule ────────
+    return await _write_item(domain_id, "rule", req, rule_id)
 
 
 @router.delete("/domains/{domain_id}/rules/{rule_id}")
 async def delete_rule(domain_id: str, rule_id: str) -> dict[str, Any]:
-    """Delete a business rule from a domain."""
-    domain_id = domain_id.strip()
-    rule_id = rule_id.strip()
-    if tenant_domains.uses_mysql_catalog():
-        return await tenant_domains.write_item(domain_id, "rule", None, current_key=rule_id)
-
-    if domain_id not in _domain_manager:
-        raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
-
-    existing = _rule_engine.get(rule_id, domain=domain_id)
-    if existing is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Rule '{rule_id}' not found in domain '{domain_id}'",
-        )
-
-    _rule_engine.delete(rule_id, domain=domain_id)
-    _persist_domain_yaml(domain_id)
-
-    # Delete from MySQL
-    store = _get_store()
-    if store is not None:
-        with suppress(Exception):
-            await store.delete_rule(domain_id, rule_id)
-
-    # Remove from MetricRAG
-    _remove_metric_from_rag(f"rule.{domain_id}.{rule_id}", domain_id)
-
-    return {"status": "deleted", "domain": domain_id, "rule_id": rule_id}
-
-
-# ── POST /domains/detect — auto-detect domain ────────────────────────────
+    return await _write_item(domain_id, "rule", None, rule_id)
 
 
 @router.post("/domains/detect")
@@ -975,62 +487,3 @@ async def detect_domain(req: DetectRequest) -> dict[str, Any]:
         else None,
         "recommendation": best.domain.name if best and best.score >= 0.6 else None,
     }
-
-
-# ── MetricRAG sync helpers ─────────────────────────────────────────────────
-
-
-def _sync_glossary_term_to_rag(term: Any, domain_id: str) -> None:
-    """Index a glossary term into MetricRAG (fire-and-forget, best-effort)."""
-    try:
-        from app.rag import get_metric_rag
-        from app.rag.converters import glossary_term_to_metric_doc
-
-        metric_doc = glossary_term_to_metric_doc(term, domain_id)
-        import asyncio
-
-        async def _index() -> None:
-            import contextlib
-
-            with contextlib.suppress(Exception):
-                await get_metric_rag().index_metric(metric_doc)
-
-        asyncio.create_task(_index())
-    except Exception:
-        pass
-
-
-def _sync_rule_to_rag(rule: Any, domain_id: str) -> None:
-    """Index a business rule into MetricRAG (fire-and-forget, best-effort)."""
-    try:
-        from app.rag import get_metric_rag
-        from app.rag.converters import business_rule_to_metric_doc
-
-        metric_doc = business_rule_to_metric_doc(rule, domain_id)
-        import asyncio
-
-        async def _index() -> None:
-            import contextlib
-
-            with contextlib.suppress(Exception):
-                await get_metric_rag().index_metric(metric_doc)
-
-        asyncio.create_task(_index())
-    except Exception:
-        pass
-
-
-def _remove_metric_from_rag(doc_id: str, domain_id: str) -> None:
-    """Remove a metric document from both LanceDB and BM25 (best-effort)."""
-    try:
-        import contextlib
-
-        from app.rag import get_metric_rag
-
-        rag = get_metric_rag()
-        with contextlib.suppress(Exception):
-            rag._lancedb.delete("metrics", f"doc_id = '{doc_id}'")
-        with contextlib.suppress(Exception):
-            rag._bm25.delete_by_field("metrics", "doc_id", doc_id)
-    except Exception:
-        pass

@@ -536,3 +536,51 @@ class TestIntegrationReadiness:
         router = LiteLLMRouter(config, mock_mode=True)
         chain = router._get_provider_chain("ma")
         assert len(chain) == 4  # primary + 3 fallbacks
+
+
+def test_cost_tracker_uses_the_same_fields_for_sdk_and_mapping_responses():
+    from types import SimpleNamespace
+
+    usage = {"prompt_tokens": 12, "completion_tokens": 7}
+    tracker = CostTracker()
+    for response in ({"usage": usage}, SimpleNamespace(usage=SimpleNamespace(**usage))):
+        record = tracker.record("provider", "model", response=response)
+        assert (record.prompt_tokens, record.completion_tokens) == (12, 7)
+    invalid = tracker.record("provider", "model", response={
+        "usage": {"prompt_tokens": -5, "completion_tokens": True},
+    })
+    assert (invalid.prompt_tokens, invalid.completion_tokens) == (0, 0)
+
+
+@pytest.mark.parametrize("name", [
+    "openai", "anthropic", "deepseek", "google", "gemini", "azure", "azure_ai", "bedrock",
+    "vertex_ai", "cohere", "mistral", "groq", "qwen", "together_ai", "ollama", "xai",
+    "fireworks_ai", "perplexity", "moonshot", "zhipu", "openrouter", "deepinfra", "custom",
+])
+async def test_provider_transport_contract_is_offline(name, monkeypatch):
+    """Check the SDK arguments without making an upstream request."""
+    from types import SimpleNamespace
+
+    from app.llm import router as module
+
+    captured = {}
+
+    async def completion(**kwargs):
+        captured.update(kwargs)
+        return {"choices": [{"message": {"content": "SELECT 1"}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(module, "_LITELLM_AVAILABLE", True)
+    monkeypatch.setattr(module, "litellm", SimpleNamespace(acompletion=completion))
+    endpoint = "https://mock.invalid/v1" if name == "custom" else None
+    provider = ProviderConfig(
+        provider=name, api_key_env="", api_key="fixture", models=["test"], base_url=endpoint,
+    )
+    router = LiteLLMRouter(RouterConfig(
+        providers={name: provider}, default_model="test", fallback_chain=[], max_output_tokens=13,
+    ), mock_mode=False)
+    await router.complete([{"role": "user", "content": "test"}])
+    prefix = "openai" if name == "custom" else name
+    assert captured["model"] == f"{prefix}/test"
+    assert captured.get("api_base") == endpoint
+    assert captured["max_tokens"] == 13
+    assert captured["num_retries"] == 0

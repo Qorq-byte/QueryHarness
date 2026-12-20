@@ -46,9 +46,14 @@ CANDIDATE_SESSION = "/api/v1/sessions/after-migration"
 
 def extract_legacy_code(root):
     source, archive = root / "legacy-code", root / "legacy.tar"
+    # git archive defaults to the current subdirectory, which is empty for an
+    # isolated source snapshot beneath a checkout. Archive the pinned tree.
+    repository = subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel"], cwd=ROOT, text=True, timeout=10,
+    ).strip()
     subprocess.run(
         ["git", "archive", "--format=tar", "--output", str(archive), LEGACY_COMMIT],
-        cwd=ROOT, check=True, timeout=30,
+        cwd=repository, check=True, timeout=30,
     )
     with tarfile.open(archive) as package:
         package.extractall(source, filter="data")

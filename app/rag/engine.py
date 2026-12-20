@@ -160,21 +160,16 @@ def _create_embedding_provider() -> Any:
     return create_embedding_provider()
 
 
-def _read_rag_settings() -> dict[str, Any]:
-    """Read RAG settings from the global settings store, with safe defaults."""
-    defaults: dict[str, Any] = {
-        "bm25_weight": 0.3,
-        "vector_weight": 0.7,
-        "top_k": 10,
-        "similarity_threshold": 0.6,
-        "embedding_model": "text-embedding-3-small",
-    }
-    try:
-        from app.api.settings import _settings_store
+async def _read_rag_settings() -> dict[str, Any]:
+    """Read persisted weights while holding the initialization settings gate."""
+    from app.api.settings import _load_rag_configuration, _settings_store
+    from app.config.settings import settings
 
-        return {**defaults, **_settings_store.get("rag", {})}
-    except Exception:
-        return defaults
+    if settings.shared_worker_release:
+        # Immutable workers must only consult the sealed settings snapshot.
+        return dict(_settings_store.get("rag", {}))
+    config, _, _ = await _load_rag_configuration()
+    return config
 
 
 async def initialize_rag_engine() -> _RAGEngine:
@@ -205,8 +200,17 @@ async def initialize_rag_engine() -> _RAGEngine:
 
 async def _build_rag_engine() -> _RAGEngine:
     """Build locally; release all acquired handles on failure, timeout or cancellation."""
-    rag_settings = _read_rag_settings()
+    rag_settings = await _read_rag_settings()
     provider = _create_embedding_provider()
+    try:
+        return await _open_rag_engine(rag_settings, provider)
+    except BaseException:
+        with contextlib.suppress(Exception):
+            await provider.aclose()
+        raise
+
+
+async def _open_rag_engine(rag_settings: dict[str, Any], provider: Any) -> _RAGEngine:
     embedding_gen = EmbeddingGenerator(provider=provider)
     dimension = embedding_gen.dimension
 
@@ -340,22 +344,22 @@ async def _index_all_connected_schemas(engine: _RAGEngine) -> dict[str, bool]:
 
 
 async def _index_all_glossary_terms(engine: _RAGEngine) -> None:
-    """Index all glossary terms from loaded domain configs into MetricRAG."""
-    try:
-        from app.api.domains import _glossary_manager
-        from app.rag.converters import glossary_term_to_metric_doc
+    """Build both catalog indexes from the same snapshots as the query workflow."""
+    from app.api.domains import _domain_manager
+    from app.rag.converters import business_rule_to_metric_doc, glossary_term_to_metric_doc
 
-        for domain_name in list(_glossary_manager._domain_terms.keys()):
-            try:
-                terms = _glossary_manager.list_all(domain=domain_name)
-                if terms:
-                    docs = [glossary_term_to_metric_doc(t, domain_name) for t in terms]
-                    if docs:
-                        await engine.metric_rag.index_metrics(docs)
-            except Exception:
-                pass
-    except Exception:
-        pass
+    for name in _domain_manager.list_all():
+        domain = _domain_manager.get(name)
+        if domain is None:
+            continue
+        try:
+            docs = [glossary_term_to_metric_doc(t, name) for t in domain.glossary]
+            docs.extend(business_rule_to_metric_doc(r, name) for r in domain.rules)
+            if docs:
+                await engine.metric_rag.index_metrics(docs)
+            engine.metric_rag.delete_domain_metrics(name, keep={d.doc_id for d in docs})
+        except Exception:
+            logger.warning("Domain metric index refresh failed")
 
 
 def close_rag_engine() -> None:
@@ -363,5 +367,17 @@ def close_rag_engine() -> None:
     global _engine
     engine, _engine = _engine, None
     if engine is not None:
-        engine.bm25_index.close()
-        engine.lancedb_store.close()
+        try:
+            engine.bm25_index.close()
+        finally:
+            engine.lancedb_store.close()
+
+
+async def aclose_rag_engine() -> None:
+    """Close the stores and the provider's async resources, even after failed startup."""
+    engine = _engine
+    try:
+        close_rag_engine()
+    finally:
+        if engine is not None:
+            await engine.embedding_generator.provider.aclose()

@@ -2,203 +2,169 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>QueryHarness — 数据工程智能体</title>
-
-<!-- Tailwind -->
-<script src="https://cdn.tailwindcss.com"></script>
-
-<!-- Google Fonts -->
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
-
-<!-- Three.js (vanilla, from reliable CDN) -->
-<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>QueryHarness · 用自然语言查询数据</title>
+<meta name="description" content="从自然语言生成 SQL，核对表结构、业务口径和只读策略，在连接的数据源上查看结果。"/>
+<link rel="icon" href="/assets/queryharness.svg"/>
 <style>
-/* ===== Base ===== */
-html { scroll-behavior: smooth; }
-html, body { margin: 0; }
-body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
-.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-
-::selection { background: rgba(0,255,198,0.35); color: #000; }
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 2px; }
-
-/* ===== Cyan glow CTA (spec: bg-[#00ffc6] font-black shadow glow) ===== */
-.cta-cyan {
-  background: #00ffc6; color: #000; font-weight: 900;
-  box-shadow: 0 0 20px rgba(0,255,198,0.4);
-  transition: background 0.15s ease;
+:root { color-scheme:light dark; --paper:#f8faf9; --ink:#112c26; --sub:#455e56; --accent:#006f58; --line:#d9e6df; --surface:#fff; --mint:#60efc5; }
+@media(prefers-color-scheme:dark) {
+  :root { --ink:#f1fbf7; --sub:#b1c8c0; --paper:#101a17; --surface:#14241f; --accent:#7af0cd; --line:#2a4039; }
 }
-.cta-cyan:hover { background: #00e5b2; }
-
-/* ===== Ghost dark pill ===== */
-.pill-dark {
-  background: #111; color: #fff; font-weight: 700;
-  transition: background 0.15s ease, transform 0.15s ease;
+body { background:var(--paper); margin:0; color:var(--ink); font:16px/1.75 'Barlow','PingFang SC','Microsoft YaHei',sans-serif; }
+.wrap { width:min(1180px,89%); margin-inline:auto; }
+header, .brand, nav, .links, .actions, footer .wrap, .highlights { display:flex; align-items:center; }
+header { height:84px; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line); }
+.brand { gap:10px; font-size:24px; font-weight:700; letter-spacing:-.7px; }
+nav, .links { gap:clamp(20px,3vw,40px); color:var(--sub); font-weight:500; font-size:15px; }
+.links { gap:20px; }
+a:hover { color:var(--accent); }
+a:focus-visible,button:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+.primary, .secondary { display:inline-flex; align-items:center; gap:22px; padding:12px 22px; border:1px solid var(--line); border-radius:10px; font-weight:600; font-size:15px; }
+.primary { background:#103e33; color:white; border-color:#103e33; }
+.primary:hover { color:white; background:#006f58; }
+.secondary:hover { border-color:var(--accent); }
+header .primary { padding:8px 17px; border-radius:9px; font-size:14px; }
+@media(prefers-color-scheme:dark) {
+  .primary { background:var(--mint); color:#0a3027; border-color:var(--mint); }
 }
-.pill-dark:hover { background: #333; transform: translateY(-1px); }
-
-/* ===== Fade-up entrance ===== */
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0); }
+#hero { display:grid; grid-template-columns:1.12fr 1fr; align-items:center; min-height:clamp(535px,72vh,780px); gap:4%; padding:40px 0; }
+.kicker { color:var(--accent); font:500 13px 'JetBrains Mono',monospace; letter-spacing:.07em; display:flex; align-items:center; gap:12px; text-transform:uppercase; margin:0 0 24px; }
+.kicker:before { content:''; width:28px; height:2px; background:currentColor; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(40px,5vw,76px); font-weight:700; line-height:1.22; letter-spacing:-.055em; }
+h1 span { color:var(--accent); }
+.lead { color:var(--sub); font-size:clamp(16px,1.38vw,19px); margin:24px 0 32px; max-width:28em; }
+.actions { gap:14px; flex-wrap:wrap; }
+.illustration { position:relative; width:100%; aspect-ratio:1; isolation:isolate; }
+.illustration::before { content:''; position:absolute; inset:8%; background:radial-gradient(circle at 55% 60%,#c2f6e5,#e3f8f0 60%,#d2f1e7); border-radius:50%; z-index:-1; }
+@media(prefers-color-scheme:dark) { .illustration::before { background:radial-gradient(circle,#166e58,#14392f 70%); } }
+.illustration::after { content:''; position:absolute; inset:3%; border-radius:50%; border:1px dashed var(--accent); opacity:.32; z-index:-1; }
+#robot-canvas { display:block; position:absolute; inset:0; width:100%; height:100%; padding:0; border:none; background:none; border-radius:50%; }
+#robot-canvas img { position:absolute; width:36%; left:32%; top:32%; }
+#robot-canvas:has(canvas) img { display:none; }
+#robot-canvas canvas { display:block; }
+.chip { position:absolute; pointer-events:none; background:var(--surface); color:var(--sub); padding:9px 15px; border:1px solid var(--line); border-radius:11px; font:500 clamp(11px,1.1vw,14px) 'JetBrains Mono',monospace; box-shadow:0 12px 24px #083a2b0d; }
+.chip b { color:var(--accent); }
+.chip.sql { left:-2%; bottom:17%; }
+.chip.read { top:16%; right:1%; }
+.highlights { border-block:1px solid var(--line); padding:26px 0; gap:22px; justify-content:space-between; }
+.highlights div { display:flex; align-items:center; gap:14px; font-size:15px; color:var(--sub); }
+.highlights b { font-size:36px; font-weight:600; letter-spacing:-1.2px; color:var(--ink); line-height:1.1; }
+.section { padding:clamp(64px,8vw,120px) 0; }
+h2 { font-size:clamp(28px,3.2vw,44px); font-weight:650; letter-spacing:-.036em; line-height:1.4; }
+.features { display:grid; grid-template-columns:repeat(3,1fr); gap:26px; margin-top:40px; }
+.features article { padding-top:20px; border-top:2px solid var(--line); }
+h3 { font-size:20px; font-weight:600; }
+.features p, #about p { color:var(--sub); margin-top:10px; }
+.flow { background:#102e28; color:#f1fffb; }
+.flow .kicker { color:var(--mint); }
+.steps { padding:0; list-style:none; display:grid; grid-template-columns:repeat(5,1fr); gap:24px; margin:40px 0 0; }
+.steps b { color:var(--mint); font:500 14px 'JetBrains Mono',monospace; }
+.steps h3 { margin:10px 0; font-size:18px; }
+.steps p { color:#c2d9d3; font-size:15px; }
+#about { display:flex; align-items:center; gap:28px; flex-wrap:wrap; justify-content:space-between; }
+#about p { max-width:38em; }
+footer { border-top:1px solid var(--line); }
+footer .wrap { padding:32px 0; gap:22px; flex-wrap:wrap; color:var(--sub); font-size:14px; }
+footer strong { color:var(--ink); margin-right:auto; }
+@media(max-width:960px) {
+  header nav { display:none; }
+  #hero { min-height:0; padding:64px 0; }
+  .highlights div { display:block; }
+  .highlights b { display:block; margin-bottom:8px; }
+  .steps { grid-template-columns:repeat(3,1fr); }
 }
-.fade-up { animation: fadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.fade-up-1 { animation-delay: 0.05s; }
-.fade-up-2 { animation-delay: 0.15s; }
-.fade-up-3 { animation-delay: 0.25s; }
-
-/* ===== Navbar pill hover underline (spec: framer-motion layoutId border-b-[3px]) ===== */
-.nav-pill {
-  position: relative; overflow: hidden;
-}
-.nav-pill::after {
-  content: ''; position: absolute; bottom: 0; left: 0; right: 0;
-  height: 3px; background: #000;
-  transform: scaleX(0);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.nav-pill:hover::after { transform: scaleX(1); }
-
-/* ===== Antenna logo hover (spec: group-hover translate / scaleY) ===== */
-.antenna-ear-left, .antenna-ear-right { transition: transform 0.3s ease; }
-.antenna-logo:hover .antenna-ear-left  { transform: translateX(-4px); }
-.antenna-logo:hover .antenna-ear-right { transform: translateX(4px); }
-.eq-bar { transition: transform 0.2s ease; }
-.antenna-logo:hover .eq-bar { transform: scaleY(0.2); }
-
-/* ===== Nav divider ===== */
-.nav-divider { transition: opacity 0.15s linear; }
-
-/* ===== Robot canvas: allow vertical scroll on touch ===== */
-#robot-canvas canvas { display: block; touch-action: pan-y; }
-
-/* ===== Responsive ===== */
-@media (max-width: 1023px) {
-  .hero-stats { display: none; }
+@media(max-width:720px) {
+  header { height:68px; gap:6px; }
+  .links { gap:14px; font-size:14px; }
+  .brand { font-size:19px; gap:7px; }
+  .brand img { width:29px; }
+  header .primary { padding:6px 13px; }
+  #hero { display:flex; flex-direction:column; padding:44px 0 26px; gap:14px; align-items:flex-start; }
+  h1 { font-size:clamp(37px,9.6vw,58px); }
+  .kicker { font-size:11px; margin-bottom:16px; }
+  .lead { font-size:15px; margin:18px 0 22px; }
+  .actions a { gap:16px; padding:10px 17px; font-size:14px; }
+  .illustration { width:min(96%,370px); align-self:center; }
+  .highlights { display:grid; grid-template-columns:1fr 1fr; }
+  .highlights div { font-size:13px; }
+  .highlights b { font-size:28px; }
+  .features, .steps { grid-template-columns:1fr; gap:24px; margin-top:26px; }
+  .steps li { display:grid; grid-template-columns:38px 1fr; align-items:center; }
+  .steps h3 { margin:0; }
+  .steps p { grid-column:2; }
+  footer .wrap { gap:14px; }
 }
 </style>
 </head>
 <body>
-
-<!-- ════════════════════════════════════════════════════════════════════════════
-   Hero — faithful port of Landing Page.txt RobotHero spec
-   ════════════════════════════════════════════════════════════════════════════ -->
-<section id="hero" class="relative w-full h-dvh min-h-[600px] overflow-hidden"
-  style="background: linear-gradient(to bottom, #cecbcb 0%, #cecbcb 55%, #9a9a9a 65%, #bebebe 100%);">
-
-  <!-- Giant background text (spec: opacity 0.13, tracking -0.05em, translateY 40px) -->
-  <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden" style="z-index:0;">
-    <h1 style="color:#000;opacity:0.13;letter-spacing:-0.05em;font-size:clamp(2rem,12.5vw,14rem);line-height:1;transform:translateY(40px);font-family:'Barlow',sans-serif;font-weight:900;user-select:none;white-space:nowrap;">
-      QueryHarness
-    </h1>
-  </div>
-
-  <!-- Three.js canvas -->
-  <div id="robot-canvas" class="absolute inset-0 z-10"></div>
-
-  <!-- Overlay: navbar + bottom content -->
-  <div class="absolute inset-0 z-20 pointer-events-none flex flex-col">
-
-    <!-- AntennaNavbar -->
-    <nav class="sticky top-0 w-full pt-8 px-8 pointer-events-none">
-      <div class="w-full max-w-[1400px] mx-auto flex flex-col relative pointer-events-auto">
-
-        <div class="flex flex-col lg:flex-row items-center justify-between relative gap-4 lg:gap-0">
-
-          <!-- Left pills (spec: rounded-full bg-white text-black font-bold) -->
-          <div class="flex flex-wrap justify-center lg:justify-start items-center gap-2 sm:gap-3 z-20">
-            <a href="#features" class="nav-pill px-7 py-2.5 rounded-full bg-white text-black hover:bg-zinc-200 text-sm font-bold transition-all no-underline shadow-[0_4px_14px_rgba(255,255,255,0.15)]">产品功能</a>
-            <a href="#how-it-works" class="nav-pill px-7 py-2.5 rounded-full bg-white text-black hover:bg-zinc-200 text-sm font-bold transition-all no-underline shadow-[0_4px_14px_rgba(255,255,255,0.15)]">工作流</a>
-            <a href="#stats" class="nav-pill px-7 py-2.5 rounded-full bg-white text-black hover:bg-zinc-200 text-sm font-bold transition-all no-underline shadow-[0_4px_14px_rgba(255,255,255,0.15)]">数据亮点</a>
-            <a href="/docs" class="nav-pill px-7 py-2.5 rounded-full bg-white text-black hover:bg-zinc-200 text-sm font-bold transition-all no-underline shadow-[0_4px_14px_rgba(255,255,255,0.15)]">API 文档</a>
-          </div>
-
-          <!-- Center antenna logo (spec: ears + glass tile + dual cyan eyes) -->
-          <a href="/" class="antenna-logo hidden lg:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center justify-center cursor-pointer group z-10 no-underline">
-            <div class="relative flex items-center justify-center h-12 w-16">
-              <div class="antenna-ear-left absolute left-2 w-1.5 h-4 bg-zinc-300 rounded-l-md"></div>
-              <div class="antenna-ear-right absolute right-2 w-1.5 h-4 bg-zinc-300 rounded-r-md"></div>
-              <div class="z-10 w-10 h-10 bg-white/10 border-2 border-white/20 backdrop-blur-md rounded-[12px] flex items-center justify-center shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-all duration-300 group-hover:bg-white/20 group-hover:shadow-[0_4px_25px_rgba(255,255,255,0.15)]">
-                <div class="w-[70%] h-[60%] bg-[#0a0a0a] rounded-lg flex items-center justify-center gap-1.5 overflow-hidden shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]">
-                  <div class="eq-bar w-1.5 h-3 bg-[#00ffc6] rounded-[2px] shadow-[0_0_8px_#00ffc6]"></div>
-                  <div class="eq-bar w-1.5 h-3 bg-[#00ffc6] rounded-[2px] shadow-[0_0_8px_#00ffc6]"></div>
-                </div>
-              </div>
-            </div>
-          </a>
-
-          <!-- Right: contact + CTA (spec: white pill + cyan pill w/ shopping bag) -->
-          <div class="flex flex-wrap justify-center lg:justify-end items-center gap-2 sm:gap-3 w-full lg:w-auto mt-4 lg:mt-0 z-20">
-            <a href="/login" class="px-5 sm:px-7 py-2.5 rounded-full bg-white text-black hover:bg-zinc-200 text-xs sm:text-sm font-bold transition-all no-underline shadow-[0_4px_14px_rgba(255,255,255,0.15)]">登录</a>
-            <a href="/login" class="px-5 sm:px-7 py-2.5 rounded-full cta-cyan text-xs sm:text-sm no-underline inline-flex items-center gap-2">
-              免费开始
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.2 12.1a1 1 0 0 1-1 1.1H5.8a1 1 0 0 1-1-1.1L6 8z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/></svg>
-            </a>
-          </div>
-        </div>
-
-        <div id="nav-divider" class="nav-divider w-full mt-6 border-b-2 border-dotted border-white/30"></div>
-      </div>
-    </nav>
-
-    <!-- Bottom content -->
-    <div class="relative w-full max-w-[1400px] mx-auto px-8 flex-1 flex flex-col">
-      <div class="mt-auto flex justify-between items-end pb-12 w-full gap-6">
-
-        <div class="max-w-xl">
-          <p class="mono text-[11px] tracking-[0.35em] text-black/50 mb-4 fade-up fade-up-1">
-            NL → SQL · RAG · MULTI-DB · MCP
-          </p>
-          <h2 class="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.05] text-[#111] m-0 fade-up fade-up-2">
-            自然语言，<br/>直达数据。
-          </h2>
-          <p class="text-black/60 text-sm sm:text-base mt-4 mb-6 max-w-md fade-up fade-up-2">
-            领域感知的数据工程智能体 — 你说业务问题，它生成 SQL、执行查询、给出洞察。Harness 确定性工作流，安全可控。
-          </p>
-          <div class="flex items-center gap-3 flex-wrap pointer-events-auto fade-up fade-up-3">
-            <a href="/login" class="inline-flex items-center gap-2 px-7 py-3 rounded-full cta-cyan border-none text-sm no-underline">
-              立即开始
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.2 12.1a1 1 0 0 1-1 1.1H5.8a1 1 0 0 1-1-1.1L6 8z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/></svg>
-            </a>
-            <a href="/workspace" class="inline-flex items-center px-7 py-3 rounded-full pill-dark border-none text-sm no-underline">在线演示</a>
-          </div>
-        </div>
-
-        <div class="hero-stats hidden md:flex flex-col items-end gap-4 text-right fade-up fade-up-3">
-          <div class="flex gap-6">
-            <div class="flex flex-col items-end"><span class="text-2xl font-black text-[#111] leading-none">11+</span><span class="text-[11px] text-black/50 mt-1">数据库方言</span></div>
-            <div class="flex flex-col items-end"><span class="text-2xl font-black text-[#111] leading-none">4</span><span class="text-[11px] text-black/50 mt-1">确定性工作流节点</span></div>
-            <div class="flex flex-col items-end"><span class="text-2xl font-black text-[#111] leading-none">2</span><span class="text-[11px] text-black/50 mt-1">MCP 双角色</span></div>
-          </div>
-          <p class="mono text-[11px] text-black/40 m-0">移动鼠标与机器人互动 · 点击它试试</p>
-        </div>
-      </div>
+<header class="wrap">
+  <a class="brand" href="/"><img src="/assets/queryharness.svg" width="37" height="37" alt=""/>QueryHarness</a>
+  <nav aria-label="页面导航"><a href="#features">产品功能</a><a href="#how-it-works">工作流</a><a href="/docs">API 文档</a></nav>
+  <div class="links"><a href="/login">登录</a><a href="/register" class="primary">注册</a></div>
+</header>
+<main>
+  <section class="wrap" id="hero">
+    <div>
+      <p class="kicker">QueryHarness / NL2SQL</p>
+      <h1>用自然语言提问<br/><span>用 SQL 核对答案</span></h1>
+      <p class="lead">将业务问题转成 SQL，核对关联表、业务规则和校验依据，再选择是否执行只读查询。</p>
+      <div class="actions"><a class="primary" href="/workspace">进入工作台 <span aria-hidden="true">↗</span></a><a class="secondary" href="#how-it-works">了解工作流</a></div>
     </div>
-  </div>
-</section>
-
-<!-- ════════════════════════════════════════════════════════════════════════════
-   Vanilla Three.js — faithful 1:1 port of Landing Page.txt robot-hero.tsx
-   Fresnel GlassCapsule · LatheGeometry neck · CurvePath eyes · HeartCurve
-   Studio environment (PMREM) · shadow-only directional light (ContactShadows)
-   ════════════════════════════════════════════════════════════════════════════ -->
+    <div class="illustration">
+      <button type="button" id="robot-canvas" aria-label="让机器人显示爱心"><img src="/assets/queryharness.svg" alt=""/></button>
+      <span class="chip sql"><b>SELECT</b> COUNT(*)</span><span class="chip read"><b>✓</b> READ ONLY</span>
+    </div>
+  </section>
+  <section id="stats" class="wrap highlights" aria-label="支持范围">
+    <div><b>11</b>SQL 方言预设</div><div><b>8</b>已实现的连接器</div>
+    <div><b>5</b>标准查询步骤</div><div><b>4</b>类内置 MCP 服务</div>
+  </section>
+  <section id="features" class="wrap section">
+    <p class="kicker">工作台</p>
+    <h2>从表结构到查询结果</h2>
+    <div class="features">
+      <article><h3>找到相关的数据表</h3><p>连接数据源，查看表、字段和外键。还没有连接时，可以提供建表语句和口径说明，先生成 SQL。</p></article>
+      <article><h3>沿用业务口径</h3><p>维护领域术语与业务规则，在对话和探索工作流中查看检索依据。按已配置的指标目录查询汇总值。</p></article>
+      <article><h3>检查并复用 SQL</h3><p>在工作台格式化、校验或翻译 SQL。执行后可分页查看、复制和导出已返回的数据。</p></article>
+    </div>
+  </section>
+  <section id="how-it-works" class="section flow">
+    <div class="wrap">
+      <p class="kicker">标准工作流</p><h2>每一步都按预设计划运行</h2>
+      <ol class="steps">
+        <li><b>01</b><h3>解析问题</h3><p>识别查询意图和业务条件。</p></li>
+        <li><b>02</b><h3>关联表结构</h3><p>按问题和领域匹配可见的表与列。</p></li>
+        <li><b>03</b><h3>生成 SQL</h3><p>结合目标方言和可用上下文构建候选语句。</p></li>
+        <li><b>04</b><h3>校验语句</h3><p>核对语法、字段与单语句只读策略。</p></li>
+        <li><b>05</b><h3>按需执行</h3><p>在权限与行数限制内读取结果，查看截断和错误提示。</p></li>
+      </ol>
+    </div>
+  </section>
+  <section id="about" class="wrap section"><div><h2>开始一次查询</h2><p>QueryHarness 是面向数据团队的开源查询工作台。注册需要邀请码，业务权限由管理员分配。</p></div>
+    <div class="actions"><a class="primary" href="/register">创建账号</a><a class="secondary" href="/login">登录工作台</a></div>
+  </section>
+</main>
+<footer><div class="wrap"><strong>QueryHarness</strong><a href="#about">关于</a><a href="/workspace">工作台</a><a href="/docs">API 文档</a><a href="https://github.com/Qorq-byte/QueryHarness">GitHub ↗</a></div></footer>
 <script>
 (function() {
   const container = document.getElementById('robot-canvas');
-  if (!container || !window.THREE) return;
-
-  const THREE = window.THREE;
+  if (!container) return;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { alpha:true, antialias:true })
+    || canvas.getContext('webgl', { alpha:true, antialias:true });
+  if (!context) {
+    container.disabled = true;
+    container.setAttribute('aria-label','QueryHarness');
+    return;
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   // ── Spec constants (entorno / design / config from robot-hero.tsx) ───────
   const ENTORNO = {
     luzAmbiente: 0.75,
-    sombraOpacidad: 0.85,
+    sombraOpacidad: 0.22,
     sombraBlur: 1.7,
   };
   const DESIGN = {
@@ -210,7 +176,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     escalaOjos: 1.1,
     parpadeoFrecuencia: 3.0,
     parpadeoDuracion: 0.45,
-    colorChasis: '#c4c4c4',
+    colorChasis: '#deebe8',
     alturaCabeza: 0.60,
   };
   const CONFIG = {
@@ -231,9 +197,9 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
   camera.position.set(0, 0.2, 6);
   camera.lookAt(0, 0, 0);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // shadow.radius works with PCF
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // fiber default
@@ -241,8 +207,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
   container.appendChild(renderer.domElement);
 
   // ── Studio environment (spec: Environment preset="studio" blur=0.5) ──────
-  // Hand-built softbox room → PMREM. Body materials use envMapIntensity 0
-  // per spec; head/ears/metals pick up the studio reflections (default 1).
+  // Softbox reflections for the housing and screen.
   function buildStudioEnvironment() {
     const envScene = new THREE.Scene();
 
@@ -266,24 +231,23 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     softbox(10, 4, 1.2, [0, 2, -9], [0, 0, 0]);       // back rim
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromScene(envScene, 0.12); // slight blur
+    const envRT = pmrem.fromScene(envScene, 0.025); // slight blur
     pmrem.dispose();
-    room.geometry.dispose(); roomMat.dispose();
+    envScene.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
     return envRT.texture;
   }
 
   scene.environment = buildStudioEnvironment();
 
-  // ── Lighting (spec: ambiente 0.75, principal 0.0, relleno 0.0) ──────────
-  scene.add(new THREE.AmbientLight('#ffffff', ENTORNO.luzAmbiente));
-
-  // Shadow-only key light: spec has castShadow directional at [0,6,3] with
-  // intensity 0 — intensity does not gate shadow-map rendering, so this
-  // reproduces drei's ContactShadows without adding visible light.
-  const shadowLight = new THREE.DirectionalLight('#00ffe2', 0.0);
-  shadowLight.position.set(0, 6, 3);
+  // Directional key, ambient fill and a soft rim on the graphite housing.
+  scene.add(new THREE.AmbientLight('#ecffff', ENTORNO.luzAmbiente));
+  const rim = new THREE.DirectionalLight('#81ffdf', 1.35);
+  rim.position.set(4, 2, -3);
+  scene.add(rim);
+  const shadowLight = new THREE.DirectionalLight('#fffdf5', 2.5);
+  shadowLight.position.set(-3, 6, 4);
   shadowLight.castShadow = true;
-  shadowLight.shadow.mapSize.set(2048, 2048);
+  shadowLight.shadow.mapSize.set(1024, 1024);
   shadowLight.shadow.bias = -0.0005;
   shadowLight.shadow.radius = 5; // approximates sombraBlur 1.7
   shadowLight.shadow.camera.left = -1.5;
@@ -301,7 +265,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     new THREE.ShadowMaterial({ opacity: ENTORNO.sombraOpacidad })
   );
   shadowPlane.rotation.x = -Math.PI / 2;
-  shadowPlane.position.y = -0.79;
+  shadowPlane.position.y = -1.48;
   shadowPlane.receiveShadow = true;
   scene.add(shadowPlane);
 
@@ -328,7 +292,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 
       ctxC.beginPath();
       ctxC.arc(x, y, r, 0, Math.PI * 2);
-      ctxC.fillStyle = isDark ? '#222222' : '#dddddd';
+      ctxC.fillStyle = isDark ? '#bcc7c5' : '#ecefee';
       ctxC.fill();
 
       ctxB.beginPath();
@@ -351,23 +315,22 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
   const textures = generateTextures();
 
   // ── Materials (spec: module-level constants) ─────────────────────────────
-  // Body material factory — envMapIntensity 0.0 per spec
   function makeBodyMat() {
     return new THREE.MeshStandardMaterial({
       color: DESIGN.colorChasis,
       map: textures.colorMap,
       bumpMap: textures.bumpMap,
-      bumpScale: 0.005,
-      roughness: 1.0,
-      metalness: 0.0,
-      envMapIntensity: 0.0,
+      bumpScale: 0.001,
+      roughness: 0.36,
+      metalness: 0.22,
+      envMapIntensity: 0.7,
     });
   }
 
   const headMat = new THREE.MeshStandardMaterial({
     color: '#111111',
-    roughness: 1.0,
-    metalness: 0.0,
+    roughness: 0.38,
+    metalness: 0.12,
   });
 
   const eyeMat = new THREE.MeshBasicMaterial({
@@ -652,7 +615,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
   createEar(true);
   createEar(false);
 
-  // ── ResponsiveGroup (spec: scale = min(1.1, viewport.width / 3.5)) ───────
+
   // viewport.width = visible width in world units at the robot's depth (z=0)
   function viewportWidthAtOrigin() {
     const dist = camera.position.z; // robot sits near z=0
@@ -661,56 +624,46 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
   }
 
   function updateRobotScale() {
-    const scale = Math.min(1.1, viewportWidthAtOrigin() / 3.5);
+    const scale = Math.min(1.9, viewportWidthAtOrigin() / 2.3);
     robotRoot.scale.setScalar(scale);
   }
   updateRobotScale();
 
   // ── Pointer state (spec: state.pointer normalized -1..1 over canvas) ─────
   const pointer = { x: 0, y: 0 };
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  let isHoveringRobot = false;
+
   let isLoved = false;
   let loveTimeout = null;
 
-  function setPointerFromEvent(clientX, clientY) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    ndc.set(pointer.x, pointer.y);
-  }
-
-  const heroSection = document.getElementById('hero');
-  heroSection.addEventListener('mousemove', function(e) {
-    setPointerFromEvent(e.clientX, e.clientY);
-  });
-  heroSection.addEventListener('touchmove', function(e) {
-    setPointerFromEvent(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: true });
-
-  // Click robot → heart eyes for 2s (spec: onPointerDown on body group)
-  renderer.domElement.addEventListener('pointerdown', function(e) {
-    setPointerFromEvent(e.clientX, e.clientY);
-    raycaster.setFromCamera(ndc, camera);
-    if (raycaster.intersectObject(bodyGroup, true).length === 0) return;
-    isLoved = true;
-    if (loveTimeout) clearTimeout(loveTimeout);
-    loveTimeout = setTimeout(function() { isLoved = false; }, 2000);
-  });
-
-  // ── Render loop (spec: useFrame — lerp body/head toward pointer) ─────────
+  let visible = true;
+  let frame = 0;
   const clock = new THREE.Clock();
-
+  function schedule() {
+    if (!frame && visible && !document.hidden) frame = requestAnimationFrame(animate);
+  }
+  container.addEventListener('pointermove', event => {
+    if (reduce.matches) return;
+    const rect = container.getBoundingClientRect();
+    pointer.x = (event.clientX - rect.left) / rect.width - .5;
+    pointer.y = .5 - (event.clientY - rect.top) / rect.height;
+  });
+  container.addEventListener('pointerleave', () => { pointer.x = pointer.y = 0; });
+  container.addEventListener('click', () => {
+    isLoved = true;
+    schedule();
+    clearTimeout(loveTimeout);
+    loveTimeout = setTimeout(() => { isLoved = false; schedule(); }, 2000);
+  });
   function animate() {
-    requestAnimationFrame(animate);
-
-    const dt = Math.min(clock.getDelta(), 0.1);
+    frame = 0;
+    if (document.hidden || !visible) return;
+    if (!reduce.matches) schedule();
+    const dt = Math.min(clock.getDelta(), 0.045);
     const tx = pointer.x;
     const ty = pointer.y;
 
     // Body X drift (spec: moveSpeed 0.35, maxMoveX = viewport.width / 3.5)
-    const maxMoveX = viewportWidthAtOrigin() / 3.5;
+    const maxMoveX = viewportWidthAtOrigin() / 8;
     const targetPosX = tx * maxMoveX;
     bodyGroup.position.x = THREE.MathUtils.lerp(bodyGroup.position.x, targetPosX, CONFIG.moveSpeed * dt);
 
@@ -734,7 +687,7 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     const elapsed = clock.getElapsedTime();
     const cycle = elapsed % DESIGN.parpadeoFrecuencia;
     let blinkScaleY = 1;
-    if (cycle < DESIGN.parpadeoDuracion && !isLoved) {
+    if (!reduce.matches && cycle < DESIGN.parpadeoDuracion && !isLoved) {
       const progress = cycle / DESIGN.parpadeoDuracion;
       const blinkClose = Math.sin(progress * Math.PI);
       blinkScaleY = Math.max(0.05, 1.0 - blinkClose);
@@ -749,353 +702,26 @@ body { font-family: 'Barlow', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     rightEye.normal.visible = !isLoved;
     rightEye.heart.visible = isLoved;
 
-    // Hover cursor (spec: onPointerOver/Out on body group)
-    raycaster.setFromCamera(ndc, camera);
-    const hovering = raycaster.intersectObject(bodyGroup, true).length > 0;
-    if (hovering !== isHoveringRobot) {
-      isHoveringRobot = hovering;
-      document.body.style.cursor = hovering ? 'pointer' : 'auto';
-    }
-
     renderer.render(scene, camera);
   }
 
-  // ── Resize ───────────────────────────────────────────────────────────────
-  window.addEventListener('resize', function() {
+  new ResizeObserver(() => {
     camera.aspect = container.clientWidth / Math.max(container.clientHeight, 1);
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
     updateRobotScale();
-  });
-
-  // ── Nav divider fade (spec: scrollY [0,50] → opacity [1,0]) ─────────────
-  window.addEventListener('scroll', function() {
-    var divider = document.getElementById('nav-divider');
-    if (divider) {
-      divider.style.opacity = Math.max(0, 1 - window.scrollY / 50);
-    }
-  }, { passive: true });
-
-  // ── Start ───────────────────────────────────────────────────────────────
-  animate();
+    schedule();
+  }).observe(container);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+  }).observe(container);
+  document.addEventListener('visibilitychange', schedule);
+  reduce.addEventListener('change', schedule);
+  window.addEventListener('pagehide', () => { clearTimeout(loveTimeout); isLoved = false; });
+  window.addEventListener('pageshow', schedule);
+  schedule();
 })();
 </script>
-
-<!-- ════════════════════════════════════════════════════════════════════════════
-   Content sections
-   ════════════════════════════════════════════════════════════════════════════ -->
-
-<!-- ── Features 产品功能 ───────────────────────────────────────────────────── -->
-<section id="features" class="relative bg-white py-24 lg:py-32">
-  <div class="max-w-[1200px] mx-auto px-6 sm:px-8">
-    <div class="text-center mb-16 fade-up">
-      <p class="mono text-[11px] tracking-[0.3em] text-black/40 mb-3">CAPABILITIES</p>
-      <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111] leading-[1.15]">
-        为数据工程而生
-      </h2>
-      <p class="text-black/50 text-sm sm:text-base mt-4 max-w-lg mx-auto">
-        确定性工作流引擎 + LLM 智能调度 + 混合 RAG 检索 — 安全、可控、领域感知
-      </p>
-    </div>
-
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-12">
-      <!-- Card 1: Multi-DB -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-1">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <ellipse cx="12" cy="5" rx="9" ry="3"/>
-            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
-            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">多数据库支持</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          覆盖 MySQL、PostgreSQL、SQLite、DuckDB 等 11 种数据库方言，统一 Schema 抽取与 SQL 翻译。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">MySQL</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">PostgreSQL</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">DuckDB</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">+8 more</span>
-        </div>
-      </div>
-
-      <!-- Card 2: Deterministic Harness -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-1">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            <path d="m9 12 2 2 4-4"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">确定性工作流</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          YAML 驱动节点顺序，LLM 绝不决策流向。只读强制 + 关键字黑名单，安全可控。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-[#00ffc6]/30 text-black/60">Harness</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">YAML plans</span>
-        </div>
-      </div>
-
-      <!-- Card 3: Hybrid RAG -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-1">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-            <path d="M8 11h6"/><path d="M11 8v6"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">混合 RAG 检索</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          LanceDB 稠密向量 + BM25 稀疏关键词 — RRF 双路融合召回，Schema / Metrics / Documents 三命名空间。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">LanceDB</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">BM25</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">RRF</span>
-        </div>
-      </div>
-
-      <!-- Card 4: MCP Dual-role -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-2">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/>
-            <path d="M18 12a2 2 0 0 0-2 2c0 1.1.9 2 2 2h4v-4h-4z"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">MCP 双角色</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          同时作为 MCP Server（暴露 NL2SQL 工具给外部 AI）与 MCP Client（消费数据库、知识库等外部 MCP 工具）。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">FastMCP</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">4 servers</span>
-        </div>
-      </div>
-
-      <!-- Card 5: Domain-aware -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-2">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/>
-            <path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">领域感知</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          YAML 定义术语表 + 业务规则（GMV、ARPU 等），按领域隔离上下文，自动注入 SQL 生成。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">Glossary</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">Rules</span>
-        </div>
-      </div>
-
-      <!-- Card 6: Multi-Agent -->
-      <div class="group relative bg-[#f8f8f8] hover:bg-[#f0f0f0] rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] fade-up fade-up-2">
-        <div class="w-12 h-12 rounded-xl bg-black/5 flex items-center justify-center mb-5 group-hover:bg-black/10 transition-colors">
-          <svg class="w-6 h-6 text-[#111]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-[#111] mb-2">多智能体协作</h3>
-        <p class="text-sm text-black/55 leading-relaxed">
-          6 个专职子 Agent（语义理解、Schema 检索、SQL 生成、校验、执行、反馈），Orchestrator 统一调度。
-        </p>
-        <div class="flex flex-wrap gap-1.5 mt-4">
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">Orchestrator</span>
-          <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-black/8 text-black/50">6 agents</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── How it Works 工作流程 ────────────────────────────────────────────────── -->
-<section id="how-it-works" class="relative bg-[#111] py-24 lg:py-32 overflow-hidden">
-  <div class="absolute inset-0 opacity-[0.03]" style="background-image:radial-gradient(circle,#fff 1px,transparent 1px);background-size:24px 24px;"></div>
-  <div class="relative max-w-[1200px] mx-auto px-6 sm:px-8">
-    <div class="text-center mb-16 fade-up">
-      <p class="mono text-[11px] tracking-[0.3em] text-white/40 mb-3">PIPELINE</p>
-      <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-[1.15]">
-        NL → SQL 全链路
-      </h2>
-      <p class="text-white/40 text-sm sm:text-base mt-4 max-w-lg mx-auto">
-        从自然语言到安全执行的 SQL，YAML 计划驱动，节点确定性编排
-      </p>
-    </div>
-
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-12">
-      <!-- Step 1 -->
-      <div class="relative fade-up fade-up-1">
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-6 h-full hover:bg-white/[0.07] transition-colors">
-          <div class="w-10 h-10 rounded-full bg-[#00ffc6] text-black flex items-center justify-center text-sm font-black mb-4">1</div>
-          <h3 class="text-white font-bold text-base mb-2">自然语言输入</h3>
-          <p class="text-white/45 text-sm leading-relaxed">
-            用户以业务语言提问：<br/>
-            <span class="text-white/60 mono text-xs">"上个月GMV最高的5个品类"</span>
-          </p>
-          <div class="flex gap-1.5 mt-4">
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">Domain Detect</span>
-          </div>
-        </div>
-        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-white/20">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </div>
-      </div>
-
-      <!-- Step 2 -->
-      <div class="relative fade-up fade-up-2">
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-6 h-full hover:bg-white/[0.07] transition-colors">
-          <div class="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-sm font-black mb-4">2</div>
-          <h3 class="text-white font-bold text-base mb-2">Schema Linking</h3>
-          <p class="text-white/45 text-sm leading-relaxed">
-            RAG 混合检索匹配表结构，领域术语注入上下文，自动关联外键。
-          </p>
-          <div class="flex gap-1.5 mt-4">
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">RAG</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">Glossary</span>
-          </div>
-        </div>
-        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-white/20">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </div>
-      </div>
-
-      <!-- Step 3 -->
-      <div class="relative fade-up fade-up-3">
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-6 h-full hover:bg-white/[0.07] transition-colors">
-          <div class="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-sm font-black mb-4">3</div>
-          <h3 class="text-white font-bold text-base mb-2">SQL 生成</h3>
-          <p class="text-white/45 text-sm leading-relaxed">
-            LLM 结合领域规则 + 方言适配生成 SQL，explain_plan 节点预览执行计划。
-          </p>
-          <div class="flex gap-1.5 mt-4">
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">LLM</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">Dialect</span>
-          </div>
-        </div>
-        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-white/20">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </div>
-      </div>
-
-      <!-- Step 4 -->
-      <div class="fade-up fade-up-3">
-        <div class="bg-white/5 border border-white/10 rounded-2xl p-6 h-full hover:bg-white/[0.07] transition-colors">
-          <div class="w-10 h-10 rounded-full bg-[#00ffc6] text-black flex items-center justify-center text-sm font-black mb-4">4</div>
-          <h3 class="text-white font-bold text-base mb-2">校验与执行</h3>
-          <p class="text-white/45 text-sm leading-relaxed">
-            只读校验 → 关键字黑名单 → 行数限制 → 执行 → 结果格式化返回。
-          </p>
-          <div class="flex gap-1.5 mt-4">
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#00ffc6]/20 text-[#00ffc6]">Read-only</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/45">Safe</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── Stats 数据亮点 ───────────────────────────────────────────────────────── -->
-<section id="stats" class="relative bg-white py-20 border-y border-black/5">
-  <div class="max-w-[1000px] mx-auto px-6 sm:px-8">
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 text-center">
-      <div class="fade-up fade-up-1">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">11<span class="text-[#00c090]">+</span></div>
-        <div class="text-xs text-black/40 mt-1">数据库方言</div>
-      </div>
-      <div class="fade-up fade-up-1">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">12</div>
-        <div class="text-xs text-black/40 mt-1">内置节点</div>
-      </div>
-      <div class="fade-up fade-up-2">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">6</div>
-        <div class="text-xs text-black/40 mt-1">工作流计划</div>
-      </div>
-      <div class="fade-up fade-up-2">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">4</div>
-        <div class="text-xs text-black/40 mt-1">MCP 服务器</div>
-      </div>
-      <div class="fade-up fade-up-3">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">3</div>
-        <div class="text-xs text-black/40 mt-1">RAG 命名空间</div>
-      </div>
-      <div class="fade-up fade-up-3">
-        <div class="text-3xl sm:text-4xl font-black text-[#111]">6</div>
-        <div class="text-xs text-black/40 mt-1">子 Agent</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── CTA ──────────────────────────────────────────────────────────────────── -->
-<section id="cta" class="relative bg-[#f5f5f5] py-24 lg:py-32">
-  <div class="max-w-[700px] mx-auto px-6 sm:px-8 text-center">
-    <p class="mono text-[11px] tracking-[0.3em] text-black/40 mb-4 fade-up">GET STARTED</p>
-    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111] leading-[1.15] fade-up fade-up-1">
-      准备好用自然语言<br/>查询数据了吗？
-    </h2>
-    <p class="text-black/50 text-sm sm:text-base mt-5 mb-8 max-w-md mx-auto fade-up fade-up-2">
-      连接数据库、定义领域术语，即刻开始 QueryHarness 之旅。免费，开源。
-    </p>
-    <div class="flex items-center justify-center gap-3 flex-wrap fade-up fade-up-3">
-      <a href="/login" class="inline-flex items-center gap-2 px-8 py-3.5 rounded-full cta-cyan text-sm no-underline">
-        免费开始
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.2 12.1a1 1 0 0 1-1 1.1H5.8a1 1 0 0 1-1-1.1L6 8z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/></svg>
-      </a>
-      <a href="/workspace" class="inline-flex items-center gap-2 px-8 py-3.5 rounded-full pill-dark text-sm no-underline">
-        在线演示
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ── Footer ───────────────────────────────────────────────────────────────── -->
-<footer class="relative bg-[#111] py-12 border-t border-white/10">
-  <div class="max-w-[1200px] mx-auto px-6 sm:px-8">
-    <div class="flex flex-col md:flex-row items-center justify-between gap-6">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center">
-          <div class="w-4 h-2 bg-[#00ffc6] rounded-[2px] shadow-[0_0_8px_#00ffc6]"></div>
-        </div>
-        <span class="text-white/70 font-bold text-sm">QueryHarness</span>
-        <span class="text-white/25 text-xs mono ml-2">v0.1.0</span>
-      </div>
-      <div class="flex items-center gap-6 text-xs text-white/40">
-        <a href="/workspace" class="hover:text-white/70 transition-colors no-underline">工作区</a>
-        <a href="/docs" class="hover:text-white/70 transition-colors no-underline">API 文档</a>
-        <a href="#" class="hover:text-white/70 transition-colors no-underline">GitHub</a>
-        <a href="#" class="hover:text-white/70 transition-colors no-underline">关于</a>
-      </div>
-      <p class="text-[11px] text-white/25 mono">&copy; 2026 QueryHarness</p>
-    </div>
-  </div>
-</footer>
-
-<!-- Scroll-reveal observer -->
-<script>
-(function() {
-  var observer = new IntersectionObserver(function(entries) {
-    entries.forEach(function(e) {
-      if (e.isIntersecting) {
-        e.target.style.animationPlayState = 'running';
-        observer.unobserve(e.target);
-      }
-    });
-  }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-
-  document.querySelectorAll('.fade-up').forEach(function(el) {
-    el.style.animationPlayState = 'paused';
-    observer.observe(el);
-  });
-})();
-</script>
-
 </body>
 </html>

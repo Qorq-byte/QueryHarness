@@ -7,14 +7,16 @@ Run from the repository root::
 ``README.md`` is the English entry; ``README.zh-CN.md``, ``README.zh-TW.md`` and
 ``README.ja.md`` are the Simplified Chinese, Traditional Chinese and Japanese mirrors.
 The checker compares their section counts and relative link targets, resolves local
-links and anchors, rejects a duplicated English page or a concatenated bilingual
-page, and verifies that the static diagram is motion-free and stays one page tall.
+links, images and anchors, runs the SQLite example, rejects a duplicated English page or a
+concatenated bilingual page, and verifies that the static diagram fits on one page.
 Standard library only.
 """
 
 from __future__ import annotations
 
 import re
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -28,6 +30,7 @@ BODIES = {
 FILES = list(BODIES)
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 FENCE = re.compile(r"^```")
 
@@ -79,7 +82,7 @@ def body_targets(text: str, start: str) -> list[str]:
     """Relative link targets inside one language body, ignoring navigation and anchors."""
     body = text[text.index(start) :]
     targets: list[str] = []
-    for raw in LINK.findall(strip_code(body)):
+    for raw in LINK.findall(strip_code(body)) + IMAGE.findall(strip_code(body)):
         if raw.startswith(("http://", "https://", "mailto:", "#")):
             continue
         targets.append(urlparse(unquote(raw)).path)
@@ -89,7 +92,7 @@ def body_targets(text: str, start: str) -> list[str]:
 def check_links(path: Path, problems: list[str]) -> None:
     text = strip_code(path.read_text(encoding="utf-8"))
     local_anchors = anchors(text)
-    for raw in LINK.findall(text):
+    for raw in LINK.findall(text) + IMAGE.findall(text):
         target = raw.strip()
         if target.startswith(("<", "http://", "https://", "mailto:")):
             continue
@@ -108,6 +111,29 @@ def check_links(path: Path, problems: list[str]) -> None:
             other = strip_code(candidate.read_text(encoding="utf-8"))
             if parsed.fragment not in anchors(other):
                 problems.append(f"{path.name}: missing anchor {target} in {parsed.path}")
+
+
+def check_first_query(path: Path, text: str, problems: list[str]) -> None:
+    """Run the displayed SQL against the same local fixture used by the setup guide."""
+    examples = re.findall(r"```sql\n(.*?)\n```\s+```text\n(.*?)\n```", text, re.DOTALL)
+    if not examples:
+        problems.append(f"{path.name}: missing SQL and expected result")
+        return
+    sql, expected = examples[0]
+    try:
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.executescript(
+                (ROOT / "tests/fixtures/test_schema.sql").read_text(encoding="utf-8")
+            )
+            connection.execute("PRAGMA query_only = ON")
+            result = connection.execute(sql)
+            actual = [[col[0] for col in result.description or ()]]
+            actual.extend([str(value) for value in row] for row in result)
+    except sqlite3.Error as exc:
+        problems.append(f"{path.name}: invalid SQLite example ({exc})")
+        return
+    if actual != [line.split() for line in expected.splitlines()]:
+        problems.append(f"{path.name}: SQLite result differs from the displayed table")
 
 
 def main() -> None:
@@ -142,6 +168,7 @@ def main() -> None:
 
     for name in FILES:
         check_links(ROOT / name, problems)
+        check_first_query(ROOT / name, texts[name], problems)
 
     animated = (ROOT / "assets/runtime-flow.svg").read_text(encoding="utf-8")
     static = (ROOT / "assets/runtime-flow-static.svg").read_text(encoding="utf-8")
@@ -163,7 +190,7 @@ def main() -> None:
     sections = next(iter(counts.values()))
     print(
         f"README checks passed: {len(FILES)} language views, {sections} sections each, "
-        "all local links resolve, diagram is one page and motion-free when static."
+        "links, images and SQLite examples verified, static diagram checked."
     )
 
 

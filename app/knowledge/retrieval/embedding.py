@@ -66,6 +66,10 @@ class EmbeddingResult:
 class EmbeddingProvider(ABC):
     """Abstract embedding provider — implement to add a new backend."""
 
+    async def aclose(self) -> None:
+        """Release resources owned by the provider, if any."""
+        return None
+
     @abstractmethod
     async def embed(self, texts: list[str]) -> EmbeddingResult:
         """Embed a batch of texts.
@@ -118,10 +122,16 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 "Install it with: pip install openai"
             )
         self._model = model
+        self._closed = False
         self._client = AsyncOpenAI(
             api_key=api_key or os.getenv("OPENAI_API_KEY"),
             base_url=base_url,
         )
+
+    async def aclose(self) -> None:
+        if not self._closed:
+            await self._client.close()
+            self._closed = True
 
     @property
     def dimension(self) -> int:
@@ -147,8 +157,21 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
             )
             # Sort by index to preserve input order
             sorted_data = sorted(response.data, key=lambda d: d.index)
-            all_vectors.extend([d.embedding for d in sorted_data])
-            total_usage += getattr(response, "usage", {}).get("total_tokens", 0)
+            if [item.index for item in sorted_data] != list(range(len(chunk))):
+                raise RuntimeError("OpenAI embedding response indices do not match the batch")
+            for item in sorted_data:
+                vector = item.embedding
+                if len(vector) != self.dimension or any(
+                    type(x) not in (int, float) or not math.isfinite(x) for x in vector
+                ):
+                    raise RuntimeError("Invalid OpenAI embedding vector")
+                all_vectors.append(vector)
+            usage = getattr(response, "usage", None)
+            tokens = (
+                usage.get("total_tokens") if isinstance(usage, dict)
+                else getattr(usage, "total_tokens", None)
+            )
+            total_usage += int(tokens or 0)
 
         return EmbeddingResult(
             vectors=all_vectors,
@@ -257,7 +280,8 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
         if type(raw_dim) is not int or not 1 <= raw_dim <= 65536:
             raise ValueError("Invalid Ollama embedding dimension")
         self._dim = raw_dim
-        self._client = client  # injectable for tests
+        self._client = client
+        self._owns_client = client is None
         self._semaphore = asyncio.Semaphore(self.MAX_CONCURRENCY)
 
     @property
@@ -274,6 +298,11 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
 
             self._client = httpx.AsyncClient(timeout=120.0)
         return self._client
+
+    async def aclose(self) -> None:
+        if self._owns_client and self._client is not None:
+            await self._client.aclose()
+            self._client = None
 
     async def _embed_one(self, text: str) -> list[float]:
         import httpx
@@ -294,14 +323,14 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
             ) from e
         except httpx.HTTPStatusError as e:
             raise RuntimeError(
-                f"Ollama 返回错误 {e.response.status_code}:{e.response.text[:200]} "
+                f"Ollama 返回错误 {e.response.status_code} "
                 f"(模型 '{self._model}' 是否已 `ollama pull`?)"
             ) from e
 
         vec = data.get("embedding")
         if not vec:
             raise RuntimeError(
-                f"Ollama 未返回 embedding(模型 '{self._model}'),响应: {str(data)[:200]}"
+                f"Ollama 未返回 embedding(模型 '{self._model}')"
             )
         if not isinstance(vec, list) or len(vec) != self._dim:
             raise RuntimeError("Ollama embedding dimension mismatch")
@@ -322,7 +351,24 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
     async def embed(self, texts: list[str]) -> EmbeddingResult:
         if not texts:
             raise ValueError("texts must be non-empty")
-        vectors = await asyncio.gather(*(self._embed_one(t) for t in texts))
+        # A bounded set of workers also bounds pending tasks for large indexes.
+        jobs = iter(enumerate(texts))
+        vectors: list[list[float]] = [[] for _ in texts]
+
+        async def work() -> None:
+            for index, text in jobs:
+                vectors[index] = await self._embed_one(text)
+
+        tasks = [
+            asyncio.create_task(work()) for _ in range(min(len(texts), self.MAX_CONCURRENCY))
+        ]
+        try:
+            await asyncio.gather(*tasks)
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
         return EmbeddingResult(
             vectors=vectors,
             model=self.model_name,
@@ -461,7 +507,7 @@ def create_embedding_provider() -> EmbeddingProvider:
     - ``"ollama"`` → :class:`OllamaEmbeddingProvider` (local, no API key)
     - ``"openai"`` → :class:`OpenAIEmbeddingProvider` (needs ``OPENAI_API_KEY``)
     - ``"bge"`` → :class:`BGEEmbeddingProvider` (needs ``sentence-transformers``)
-    - ``"mock"`` or unset → :class:`MockEmbeddingProvider` (deterministic, no deps)
+    - ``"mock"`` → :class:`MockEmbeddingProvider` (deterministic, no deps)
     """
     from app.config.settings import settings
 
@@ -475,8 +521,13 @@ def create_embedding_provider() -> EmbeddingProvider:
             base_url=settings.ollama_base_url,
             dimension=settings.ollama_embedding_dim,
         )
-    if provider_name == "openai" and os.getenv("OPENAI_API_KEY"):
-        return OpenAIEmbeddingProvider()
+    if provider_name == "openai":
+        api_key = os.getenv("OPENAI_API_KEY") or settings.openai_api_key
+        if not api_key or not api_key.strip():
+            raise ValueError("OpenAI embedding requires OPENAI_API_KEY")
+        return OpenAIEmbeddingProvider(api_key=api_key)
     if provider_name == "bge":
         return BGEEmbeddingProvider()
-    return MockEmbeddingProvider(dimension=MOCK_EMBEDDING_DIM)
+    if provider_name == "mock":
+        return MockEmbeddingProvider(dimension=MOCK_EMBEDDING_DIM)
+    raise ValueError("Unsupported RAG embedding provider")

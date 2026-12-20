@@ -72,6 +72,16 @@ def stage_for(node_name: str) -> str:
     return STAGE_BY_NODE.get(node_name, node_name)
 
 
+def validate_executable_plan(plan: WorkflowPlan) -> None:
+    """Reject unusable templates before allocating a session or calling a model."""
+    if not plan.node_order or any(node.node not in STAGE_BY_NODE for node in plan.node_order):
+        raise ValueError("Workflow requires an executable node sequence")
+    if plan.id != "candidate_review" and plan_has_node(plan, "candidate_review"):
+        raise ValueError("Review requires the candidate_review plan")
+    if plan.id != "metric_query" and plan_has_node(plan, "metric_resolve"):
+        raise ValueError("Metric selection requires the metric_query plan")
+
+
 def plan_blocker(plan_id: str) -> str:
     """Return why *plan_id* cannot run, or an empty string when it can."""
     if plan_id == "candidate_review":
@@ -163,7 +173,7 @@ def _build_node(name: str, deps: NodeDependencies) -> BaseNode:
         case "format_sql":
             return FormatSQLNode()
         case "explain_plan":
-            return ExplainPlanNode()
+            return ExplainPlanNode(BudgetedRouter(deps.router) if deps.router else None)
         case "dialect_translate":
             return DialectTranslateNode()
         case _:
@@ -216,6 +226,7 @@ def request_overrides(
     db_name: str,
     prepared: Any = None,
     notes: str = "",
+    domain_name: str = "",
 ) -> dict[str, dict[str, Any]]:
     """Build per-node-id overrides from the request and constraint limits.
 
@@ -233,12 +244,14 @@ def request_overrides(
             case "schema_linking":
                 config = {"enabled": bool(body.link_schema), "db_id": db_id}
             case "generate_sql":
-                config = {"dialect": dialect, "database_name": db_name, "schema_notes": notes}
+                config = {
+                    "dialect": dialect, "database_name": db_name,
+                    "schema_notes": notes, "model": body.model,
+                }
                 if first_generate:
                     config.update(
                         {
                             "num_candidates": body.num_candidates,
-                            "model": body.model,
                             "prepared_candidates": prepared,
                         }
                     )
@@ -254,16 +267,23 @@ def request_overrides(
                 }
             case "metric_resolve":
                 config = {"dialect": dialect, "db_id": db_id, "database_name": db_name}
-            case "candidate_review":
+            case "candidate_review" | "respond":
                 config = {"model": body.model}
             case "execute_sql":
+                rows, timeout = definition.config.execution_limits(
+                    limits.limits.max_result_rows, limits.limits.statement_timeout_ms,
+                )
                 config = {
                     "enabled": bool(body.execute and db_id),
-                    "max_rows": limits.limits.max_result_rows,
-                    "timeout_ms": limits.limits.statement_timeout_ms,
+                    "max_rows": rows,
+                    "timeout_ms": timeout,
                 }
             case "hybrid_search":
-                config = {"db_id": db_id}
+                config = {
+                    "db_id": db_id,
+                    "domain": domain_name or getattr(body, "domain", "") or "default",
+                    "scoped": True,
+                }
         overrides[definition.id] = config
 
     return overrides
@@ -297,6 +317,8 @@ def plan_output(plan: WorkflowPlan, context: dict[str, Any]) -> dict[str, Any]:
 
     if "response" in context:
         output["response"] = _jsonable(context.get("response"))
+    if "response_source" in context:
+        output["response_source"] = context["response_source"]
     if "reflection" in context:
         output["reflection"] = _jsonable(context.get("reflection"))
     if "candidate_review" in context:
@@ -316,6 +338,7 @@ def plan_output(plan: WorkflowPlan, context: dict[str, Any]) -> dict[str, Any]:
             "metric_hits": len(getattr(search, "metric_results", []) or []),
             "document_hits": len(getattr(search, "document_results", []) or []),
             "errors": list(getattr(search, "errors", []) or []),
+            "references": _jsonable(getattr(search, "references", [])),
         }
 
     metric_sql = context.get("resolved_sql") or context.get("metric_sql")

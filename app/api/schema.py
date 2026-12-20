@@ -18,11 +18,14 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.db.connections import ConnectionFactory, DatabaseType
+from app.db.runtime import lease
 from app.db.schema_extractor import SchemaExtractor
+from app.models.schema import SchemaSnapshot
 
 router = APIRouter()
 
@@ -70,8 +73,7 @@ async def test_connection(body: dict[str, Any]) -> dict[str, Any]:
 
     catalogs: list[str] = []
     try:
-        conn = await ConnectionFactory.create(db_type, config, db_id="test_probe")
-        try:
+        async with ConnectionFactory.probe(db_type, config) as conn:
             # Quick test: try a simple query on drivers with a query interface.
             if db_type == DatabaseType.SQLITE or db_type == DatabaseType.DUCKDB:
                 conn.execute("SELECT 1")
@@ -89,8 +91,6 @@ async def test_connection(body: dict[str, Any]) -> dict[str, Any]:
                 probe_result = await conn.query("SELECT 1", max_rows=1, timeout=10.0)
                 if probe_result["rows"] != [[1]]:
                     raise ConnectionError("Snowflake test query returned an unexpected result")
-        finally:
-            await ConnectionFactory.aclose("test_probe")
         result: dict[str, Any] = {
             "status": "ok",
             "message": f"Successfully connected to {db_type_str}",
@@ -99,9 +99,9 @@ async def test_connection(body: dict[str, Any]) -> dict[str, Any]:
             result["catalogs"] = catalogs
         return result
     except NotImplementedError as e:
-        raise HTTPException(status_code=501, detail=str(e)) from e
+        raise HTTPException(status_code=501, detail="Unsupported database driver") from e
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Connection failed: {e}") from e
+        raise HTTPException(status_code=400, detail="Connection failed") from e
 
 
 @router.post("/databases/connect")
@@ -127,9 +127,8 @@ async def connect_database(body: dict[str, Any]) -> dict[str, Any]:
             detail=f"Unsupported database type: '{db_type_str}'",
         ) from None
 
-    db_id = f"{db_type_str}_{alias}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-    # Sanitize db_id for URL safety — keep only ASCII word characters
-    db_id = re.sub(r'[^a-zA-Z0-9_-]', '_', db_id)
+    alias_key = re.sub(r"[^a-zA-Z0-9_-]", "_", str(alias))[:48]
+    db_id = f"{db_type_str}_{alias_key}_{uuid4().hex}"
 
     try:
         config_with_alias = {**config, "alias": alias}
@@ -147,32 +146,35 @@ async def connect_database(body: dict[str, Any]) -> dict[str, Any]:
             "database_name": info.database_name,
         }
     except NotImplementedError as e:
-        raise HTTPException(status_code=501, detail=str(e)) from e
+        raise HTTPException(status_code=501, detail="Unsupported database driver") from e
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Connection failed: {e}") from e
+        raise HTTPException(status_code=400, detail="Connection failed") from e
+
+
+async def _snapshot(db_id: str) -> SchemaSnapshot:
+    """Read metadata through the same cache and source checks as the workflow."""
+    try:
+        conn = ConnectionFactory.get(db_id)
+        info = ConnectionFactory.get_info(db_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Database not found") from None
+    try:
+        snapshot = await SchemaExtractor.cached_extract(conn, info.db_type, info.database_name)
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=501, detail="Schema unavailable for this driver") from exc
+    except Exception as exc:
+        if not ConnectionFactory.is_current(db_id, conn):
+            raise HTTPException(status_code=409, detail="Database connection changed") from exc
+        raise HTTPException(status_code=500, detail="Schema extraction failed") from exc
+    if not ConnectionFactory.is_current(db_id, conn):
+        raise HTTPException(status_code=409, detail="Database connection changed")
+    return snapshot
 
 
 @router.get("/schema/{db_id}")
 async def get_schema(db_id: str) -> dict[str, Any]:
     """Get the full schema snapshot for a connected database."""
-    try:
-        conn = ConnectionFactory.get(db_id)
-        info = ConnectionFactory.get_info(db_id)
-    except KeyError:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Database '{db_id}' not found. "
-            "Connect first via POST /api/v1/databases/connect",
-        ) from None
-
-    try:
-        snapshot = await SchemaExtractor.extract(
-            conn, info.db_type, info.database_name
-        )
-    except NotImplementedError as e:
-        raise HTTPException(status_code=501, detail=str(e)) from e
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Schema extraction failed: {e}") from e
+    snapshot = await _snapshot(db_id)
 
     return {
         "db_id": db_id,
@@ -250,7 +252,7 @@ async def refresh_schema(db_id: str) -> dict[str, Any]:
             detail={"code": "SCHEMA_REFRESH_CONFLICT", "message": str(exc)},
         ) from exc
     except NotImplementedError as exc:
-        raise HTTPException(status_code=501, detail=str(exc)) from exc
+        raise HTTPException(status_code=501, detail="Unsupported database driver") from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Schema extraction failed") from exc
 
@@ -283,46 +285,30 @@ async def search_schema(
     Performs case-insensitive substring matching against table names,
     column names, and optionally comments.
     """
-    try:
-        conn = ConnectionFactory.get(db_id)
-        info = ConnectionFactory.get_info(db_id)
-    except KeyError:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Database '{db_id}' not found. "
-            "Connect first via POST /api/v1/databases/connect",
-        ) from None
-
-    try:
-        snapshot = await SchemaExtractor.extract(
-            conn, info.db_type, info.database_name
-        )
-    except NotImplementedError as e:
-        raise HTTPException(status_code=501, detail=str(e)) from e
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Schema extraction failed: {e}") from e
-
-    query_lower = q.strip().lower()
+    query_lower = q.strip().casefold()
+    if not query_lower:
+        raise HTTPException(status_code=422, detail="Search keyword required")
+    snapshot = await _snapshot(db_id)
     results: list[dict[str, Any]] = []
 
     for table_name, table in snapshot.tables.items():
         table_match = False
 
         # Check table name match
-        if search_tables and query_lower in table_name.lower():
+        if search_tables and query_lower in table_name.casefold():
             table_match = True
 
         # Check table comment match
-        if search_comments and table.comment and query_lower in table.comment.lower():
+        if search_comments and table.comment and query_lower in table.comment.casefold():
             table_match = True
 
         # Check column matches
         matched_columns: list[dict[str, Any]] = []
         for col in table.columns:
             col_match = False
-            if search_columns and query_lower in col.name.lower():
+            if search_columns and query_lower in col.name.casefold():
                 col_match = True
-            if search_comments and col.comment and query_lower in col.comment.lower():
+            if search_comments and col.comment and query_lower in col.comment.casefold():
                 col_match = True
 
             if col_match:
@@ -344,15 +330,15 @@ async def search_schema(
                 "matched_columns": matched_columns,
             })
 
-        if len(results) >= limit:
+        if len(results) > limit:
             break
 
     return {
         "db_id": db_id,
         "query": q,
-        "total_matches": len(results),
-        "truncated": len(results) >= limit,
-        "results": results,
+        "total_matches": min(len(results), limit),
+        "truncated": len(results) > limit,
+        "results": results[:limit],
     }
 
 
@@ -425,36 +411,27 @@ async def list_catalogs(db_id: str) -> dict[str, Any]:
             detail=f"Database '{db_id}' not found.",
         ) from None
 
-    catalogs: list[str] = []
-
-    try:
-        if info.db_type == DatabaseType.MYSQL:
-            cursor = await conn.cursor()
-            try:
-                await cursor.execute("SHOW DATABASES")
-                rows = await cursor.fetchall()
-                catalogs = [r[0] for r in rows]
-            finally:
-                await cursor.close()
-
-        elif info.db_type == DatabaseType.POSTGRESQL:
-            rows = await conn.fetch(
-                "SELECT datname FROM pg_database "
-                "WHERE datistemplate = false ORDER BY datname"
-            )
-            catalogs = [r["datname"] for r in rows]
-
-        elif info.db_type in (DatabaseType.SQLITE, DatabaseType.DUCKDB):
-            catalogs = [info.database_name]
-
-        else:
-            catalogs = [info.database_name]
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to list catalogs: {e}",
-        ) from e
+    async with lease(conn):
+        if not ConnectionFactory.is_current(db_id, conn):
+            raise HTTPException(status_code=409, detail="Database connection changed")
+        try:
+            if info.db_type == DatabaseType.MYSQL:
+                cursor = await conn.cursor()
+                try:
+                    await cursor.execute("SHOW DATABASES")
+                    catalogs = [row[0] for row in await cursor.fetchall()]
+                finally:
+                    await cursor.close()
+            elif info.db_type == DatabaseType.POSTGRESQL:
+                rows = await conn.fetch(
+                    "SELECT datname FROM pg_database "
+                    "WHERE datistemplate = false ORDER BY datname"
+                )
+                catalogs = [row["datname"] for row in rows]
+            else:
+                catalogs = [info.database_name]
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail="Failed to list catalogs") from exc
 
     return {
         "db_id": db_id,
@@ -477,24 +454,7 @@ async def get_pii_summary(db_id: str) -> dict[str, Any]:
     verifying that the schema extraction pipeline is correctly flagging
     sensitive columns.
     """
-    try:
-        conn = ConnectionFactory.get(db_id)
-        info = ConnectionFactory.get_info(db_id)
-    except KeyError:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Database '{db_id}' not found.",
-        ) from None
-
-    try:
-        snapshot = await SchemaExtractor.extract(
-            conn, info.db_type, info.database_name
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Schema extraction failed: {e}",
-        ) from e
+    snapshot = await _snapshot(db_id)
 
     from app.db.pii_detector import PiiDetector
 

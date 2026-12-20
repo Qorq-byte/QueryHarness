@@ -27,6 +27,14 @@ def verify_password(plain: str, hashed: str) -> bool:
 # ── JWT ─────────────────────────────────────────────────────────
 
 
+def validate_jwt_config() -> None:
+    """Require the same signing configuration for all authenticated HTTP hosts."""
+    if len(settings.jwt_secret.strip()) < 32:
+        raise ValueError("JWT_SECRET must be configured with at least 32 characters")
+    if settings.jwt_expire_minutes < 1:
+        raise ValueError("JWT_EXPIRE_MINUTES must be positive")
+
+
 def create_access_token(
     user_id: int,
     username: str,

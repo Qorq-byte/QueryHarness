@@ -30,7 +30,8 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from datetime import UTC, datetime
+from contextlib import closing
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -222,6 +223,32 @@ class FeedbackCollector:
         )
 
     # ── query ──────────────────────────────────────────────────────────
+
+    def daily_ratings(self, since: date, through: date) -> list[dict[str, Any]]:
+        """Aggregate explicit ratings on the same local calendar as record_query."""
+        # Timestamps use ISO UTC. Start one day early for local time offsets,
+        # keeping the indexed range scan and filtering exact days after conversion.
+        lower = since - timedelta(days=1) if since > date.min else since
+        sql = """
+            SELECT date(created_at, 'localtime') AS day,
+                   COUNT(*) AS feedback_count, AVG(rating) / 5.0 AS score
+              FROM feedback_records
+             WHERE created_at >= ? AND rating BETWEEN 1 AND 5
+               AND date(created_at, 'localtime') BETWEEN ? AND ?
+             GROUP BY day ORDER BY day
+        """
+        args = (lower.isoformat(), since.isoformat(), through.isoformat())
+        if str(self._db_path) == ":memory:":
+            rows = self._get_conn().execute(sql, args).fetchall()
+        else:
+            # Use an independent reader so a worker thread never uses the writer.
+            uri = self._db_path.resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as reader:
+                rows = reader.execute(sql, args).fetchall()
+        return [
+            {"date": day, "feedback_count": count, "accuracy": round(score, 3)}
+            for day, count, score in rows
+        ]
 
     def get_recent(
         self,
@@ -424,3 +451,33 @@ class FeedbackCollector:
 # ── module-level singleton ────────────────────────────────────────────────
 
 feedback_collector = FeedbackCollector()
+
+
+def collect_feedback_sample(record: dict[str, Any]) -> bool:
+    """Use the same question, domain and SQL edit in the API and agent paths."""
+    from app.auth.tenant import DEFAULT_TENANT_ID, get_current_tenant_id
+
+    # The local feedback database belongs to the system workspace. Tenant
+    # feedback must remain in its scoped store until this queue is tenant-aware.
+    if get_current_tenant_id() != DEFAULT_TENANT_ID:
+        return False
+    original = record.get("sql_generated") or ""
+    revised = record.get("sql_final") or ""
+    changes = []
+    if original and revised and original != revised:
+        changes.append(DiffOp(
+            op_type="replace", position=0, old_text=original,
+            new_text=revised, length=len(revised),
+        ))
+    feedback_collector.collect(
+        session_id=record.get("session_id") or "unknown",
+        query_id=record.get("query_id") or "unknown",
+        nl_input=record.get("nl_input") or "",
+        sql_generated=original,
+        sql_final=revised or None,
+        rating=record.get("rating", 0),
+        feedback_text=record.get("feedback_text") or None,
+        diff_operations=changes,
+        domain_id=record.get("domain") or "default",
+    )
+    return True

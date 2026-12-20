@@ -197,8 +197,151 @@ async def test_rule_store_is_optional_for_review(rules_env, tmp_path):
     )
 
     assert response.status_code == 200
+    assert response.json()["status"] == "error"
+    assert response.json()["persisted"] is False
+    assert learning_api._learning_store["rule_candidates"][-1]["status"] == "pending_review"
     learning_api._learning_store["rule_candidates"] = [
         item
         for item in learning_api._learning_store["rule_candidates"]
         if item.get("id") != "cr_nostore"
     ]
+
+
+@pytest.fixture
+def learning_queue(monkeypatch, tmp_path):
+    from importlib import import_module
+
+    from app.api import feedback, learning
+    from app.learning.feedback_collector import FeedbackCollector
+    from app.learning.query_pair_store import QueryPairStore
+
+    collector = FeedbackCollector(str(tmp_path / "feedback.db"))
+    pairs = QueryPairStore(str(tmp_path / "pairs.db"))
+    monkeypatch.setattr(
+        import_module("app.learning.feedback_collector"), "feedback_collector", collector
+    )
+    monkeypatch.setattr(import_module("app.learning.query_pair_store"), "query_pair_store", pairs)
+    monkeypatch.setattr(feedback, "_feedback_store", [])
+    monkeypatch.setattr(feedback, "get_store", lambda: None)
+    monkeypatch.setattr(learning, "get_store", lambda: None)
+    monkeypatch.setattr("app.storage.mysql_store.get_store", lambda: None)
+    monkeypatch.setitem(learning._learning_store, "rule_candidates", [])
+    yield collector, pairs
+    learning.close_learning_stores()
+
+
+def _sample(number, **overrides):
+    return {
+        "query_id": f"query-{number}", "session_id": "orders", "domain": "sales",
+        "nl_input": "Orders (paid)?", "sql_generated": "SELECT id FROM orders",
+        "sql_final": "SELECT id FROM orders WHERE status = 'paid'", "rating": 4, **overrides,
+    }
+
+
+async def test_real_feedback_approval_survives_reopen_and_stays_advisory(
+    rules_env, learning_queue, tmp_path,
+):
+    from app.api.learning import close_learning_stores
+
+    client, _, router = rules_env
+    collector, pairs = learning_queue
+    path = "/api/v1/learning/rule-candidates"
+    for i, sample in enumerate((
+        _sample(1), _sample(2, domain="other"), _sample(3, nl_input="Other orders"),
+        _sample(4, sql_final="SELECT id FROM orders WHERE status = 'unpaid'"),
+    )):
+        result = client.post("/api/v1/feedback", json=sample).json()
+        assert result["learning"] is True, i
+    assert client.get(path).json()["total"] == 0
+    client.post("/api/v1/feedback", json=_sample(5, nl_input="orders   (PAID)?"))
+
+    [candidate] = client.get(path).json()["candidates"]
+    assert candidate["domain"] == "sales" and candidate["source_count"] == 2
+    assert candidate["suggested_enforcement"]["require_where"] == "true"
+    assert set(candidate["supporting_query_ids"]) == {"query-1", "query-5"}
+    rule_id = candidate["id"]
+    assert rule_id == "cr_73ddb5d1453e9d65e957e9cb"  # Existing approval IDs stay usable.
+    decision = client.post(path + "/review", params={"rule_id": rule_id}).json()
+    assert decision["status"] == "ok" and decision["persisted"] is True
+    close_learning_stores()
+    assert collector._conn is None and pairs._conn is None
+    configure_learned_rules(tmp_path / "learned_rules.db")
+    assert client.get(path).json()["total"] == 0
+    [approved] = client.get(path, params={"status": "approved"}).json()["candidates"]
+    assert approved["id"] == rule_id and approved["status"] == "approved"
+
+    question = _body(nl_text="Orders (paid)?", domain="sales", execute=True)
+    answer = client.post("/api/v1/query", json=question).json()
+    assert [r["id"] for r in answer["applied_rules"]] == [rule_id]
+    assert rule_id in router.prompt_text
+    assert answer["validation"]["passed"] is True
+    assert any("RULE_WARNING" in w for w in answer["validation"]["business_warnings"])
+    assert answer["primary_sql"] == "SELECT id FROM orders"
+    assert answer["execution"]["row_count"] == 5
+    for change in ({"domain": "other"}, {"domain": ""}, {"nl_text": "Orders paid"}):
+        answer = client.post("/api/v1/query", json={**question, **change}).json()
+        assert answer["applied_rules"] == []
+
+
+@pytest.mark.parametrize("use_wrapper", [True, False])
+async def test_agent_sample_and_rest_sample_share_a_scoped_rejection(
+    rules_env, learning_queue, tmp_path, use_wrapper,
+):
+    from app.agents.feedback import FeedbackAgent
+    from app.api.learning import close_learning_stores
+
+    client, _, _router = rules_env
+    path = "/api/v1/learning/rule-candidates"
+    sample = _sample(1)
+    feedback = {
+        "turn_id": sample["query_id"], "session_id": sample["session_id"], "rating": 4,
+        "original_sql": sample["sql_generated"], "final_sql": sample["sql_final"],
+    }
+    if use_wrapper:
+        result = await FeedbackAgent().record_feedback(
+            domain_id=sample["domain"], nl_input=sample["nl_input"], **feedback,
+        )
+    else:
+        from app.models.domain import DomainConfig
+
+        result = await FeedbackAgent().execute(
+            {**feedback, "query_text": sample["nl_input"]},
+            {"domain": DomainConfig(name=sample["domain"])},
+        )
+    assert result.metadata["learning_pipeline"] is True
+    client.post("/api/v1/feedback", json=_sample(2))
+    [rule] = client.get(path).json()["candidates"]
+    assert rule["domain"] == "sales" and rule["source_count"] == 2
+    decision = client.post(path + "/review", params={
+        "rule_id": rule["id"], "action": "reject",
+    }).json()
+    assert decision["persisted"] is True
+    close_learning_stores()
+    configure_learned_rules(tmp_path / "learned_rules.db")
+    assert client.get(path).json()["total"] == 0
+    assert client.get(path, params={"status": "rejected"}).json()["total"] == 1
+    client.post("/api/v1/feedback", json=_sample(3))
+    [pending] = client.get(path).json()["candidates"]
+    assert pending["id"] == rule["id"] and pending["source_count"] == 3
+
+
+async def test_reformatting_only_adds_the_real_predicate(rules_env, learning_queue):
+    client, _, _ = rules_env
+    original = (
+        "-- 订单\nSELECT name AS table_name\nFROM sqlite_master\n"
+        "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'\nORDER BY name;"
+    )
+    edited = (
+        "SELECT name AS table_name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%' AND name <> 'users' ORDER BY name;"
+    )
+    for n, final in enumerate((edited, edited.replace("name <> 'users'", "name<>'users'"))):
+        sample = _sample(n, nl_input="列出业务表", sql_generated=original, sql_final=final)
+        response = client.post("/api/v1/feedback", json=sample)
+        assert response.json()["learning"] is True
+    queue = client.get("/api/v1/learning/rule-candidates").json()
+    assert queue["total"] == 1
+    [candidate] = queue["candidates"]
+    assert candidate["source_count"] == 2
+    assert candidate["sql_template"] == "AND name <> 'users'"
+    assert candidate["suggested_enforcement"] == {"require_where": "true", "require": "name"}

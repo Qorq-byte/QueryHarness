@@ -1,7 +1,8 @@
 // Execute actual page functions; never call external model services.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const html = fs.readFileSync('frontend_design/workspace.html', 'utf8');
-const mockBadge = html.match(/\{([^{}\n]+) && <span[^>]*>测试模型（MOCK）<\/span>\}/);
+const queryAnswer = fs.readFileSync('frontend_design/workspace/QueryAnswer.jsx', 'utf8');
+const mockBadge = queryAnswer.match(/\{([^{}\n]+) && <span[^>]*>测试模型（MOCK）<\/span>\}/);
 assert(mockBadge, 'Find the model badge condition in the workbench');
 const showMockBadge = msg => Boolean(vm.runInNewContext(mockBadge[1], { msg }));
 const mockEmbeddingWarning = 'MOCK embeddings: retrieval is not a semantic quality guarantee';
@@ -64,6 +65,14 @@ function harness(options = {}) {
   await handlers.add(); assert.equal(handlers.state.calls.pop().providers.new.api_key, 'synthetic-new-key'); assert(!JSON.stringify(handlers.state.settings).includes('synthetic-new-key')); n++;
   await handlers.remove('fixture'); assert.equal(handlers.state.calls.pop().name, 'fixture'); n++;
   const deleted = harness(); assert.equal(await deleted.commit(null, 'fixture'), true); assert(!deleted.state.settings.providers.fixture); n++;
+  const inactiveDefault = harness({ api: { _fetch: async () => data({
+    status:'updated', persistence:'persisted', runtime_applied:true, default_model:'offline',
+    active_model:'test-model', mock_mode:true,
+  }) } });
+  assert.equal(await inactiveDefault.commit({default_model:'offline'}),true);
+  assert.equal(inactiveDefault.state.message.type,'warn');
+  assert(inactiveDefault.state.message.text.includes('offline 未启用'));
+  n++;
   const invalid = harness(); invalid.ctx.llmSettings.max_tokens = 0; await invalid.save(); assert.equal(invalid.state.calls.length, 0); assert.equal(invalid.state.message.type, 'err'); n++;
   const unconfirmedCap = harness({ api: { _fetch: async () => data({ status: 'updated', persistence: 'persisted', runtime_applied: true, active_model: 'test-model', mock_mode: true, runtime: { available: true, active_model: 'test-model', mock_mode: true, max_output_tokens: null } }) } }); assert.equal(await unconfirmedCap.commit({}), false); n++;
   console.log(`[PASS] LLM configuration: ${n} actual-function contract scenarios`);

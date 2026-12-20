@@ -23,6 +23,12 @@ def _usage_field(value: object, name: str) -> Any:
         return None
 
 
+def usage_tokens(usage: object, field: str) -> int | None:
+    """Accept either an SDK usage object or a JSON response mapping."""
+    value = _usage_field(usage, field)
+    return value if type(value) is int and value >= 0 else None
+
+
 @dataclass
 class Attempt:
     attempt: int
@@ -53,8 +59,7 @@ class UsageCollector:
         usage = _usage_field(response, "usage")
         if usage is not None:
             for key in ("prompt_tokens", "completion_tokens"):
-                value = _usage_field(usage, key)
-                setattr(record, key, value if type(value) is int and value >= 0 else None)
+                setattr(record, key, usage_tokens(usage, key))
             record.missing_reason = (
                 None
                 if record.prompt_tokens is not None and record.completion_tokens is not None

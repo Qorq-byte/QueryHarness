@@ -180,3 +180,48 @@ def test_validation_override_follows_request_flags(loader):
     )
 
     assert overrides["validate"]["enabled"] is False
+
+
+@pytest.mark.parametrize(
+    ("plan_id", "rows", "timeout"),
+    [("ez_query", 100, 10000), ("request_query", 2000, 45000), ("reflection", 100, 30000)],
+)
+def test_execution_limits_honor_only_explicit_yaml_caps(loader, plan_id, rows, timeout):
+    plan = loader.load(plan_id)
+    overrides = request_overrides(
+        plan, body=_body(), limits=_limits(max_result_rows=2000, statement_timeout_ms=45000),
+        db_id="main", dialect="sqlite", db_name="db",
+    )
+    for node in plan.node_order:
+        if node.node == "execute_sql":
+            assert overrides[node.id]["max_rows"] == rows
+            assert overrides[node.id]["timeout_ms"] == timeout
+
+
+@pytest.mark.parametrize("value", [True, 0, -1, "3", None])
+def test_invalid_yaml_execution_cap_fails_closed(value):
+    with pytest.raises(ValueError, match="positive integer"):
+        PlanLoader._parse_node_config({"max_rows": value})
+
+
+@pytest.mark.parametrize("invalid", [
+    {"node_order": None},
+    {"failure_policy": "never"},
+    {"failure_policy": {"max_retries": -1}},
+    {"max_iterations": 0},
+    {"max_iterations": True},
+    {"evaluation": {"enabled": "false"}},
+    {"evaluation": {"metrics": [None]}},
+    {"evaluation": []},
+])
+def test_malformed_control_fields_do_not_reach_the_runner(invalid):
+    with pytest.raises(ValueError):
+        PlanLoader._parse({"id": "plan", "plan": invalid})
+
+
+@pytest.mark.parametrize("temperature", [
+    True, "0.3", -0.1, None, float("nan"), float("inf"), 10**500,
+])
+def test_invalid_plan_temperature_fails_before_generation(temperature):
+    with pytest.raises(ValueError, match="temperature"):
+        PlanLoader._parse_node_config({"temperature": temperature})

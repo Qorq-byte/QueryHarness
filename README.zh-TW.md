@@ -1,6 +1,6 @@
 # QueryHarness
 
-**用自然語言向關聯式資料庫提問，取得可審查、可驗證、可辯護的 SQL —— 或是一句明確的「做不到」。**
+**用自然語言提問，查看產生的 SQL、引用的資料表結構與驗證結果，再決定是否以唯讀方式執行。**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md)
 
@@ -16,27 +16,17 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-4C9A5A.svg)](CONTRIBUTING.md)
 [![Security policy](https://img.shields.io/badge/security-policy-4B5563.svg)](SECURITY.md)
 
-<a href="assets/runtime-flow-static.svg"><img src="assets/runtime-flow.svg" width="1000" alt="精簡執行流程圖：啟動列、入口與准入列、固定 request_query 計畫、五個節點、回應卡，以及護欄與分支腳註"></a>
-
-*生成式示意圖，不是執行紀錄。[靜態版](assets/runtime-flow-static.svg) · [圖中畫了什麼](docs/runtime-flow.md)。*
+[快速開始](#快速開始) · [使用範例](#使用範例) · [專案現況](#專案現況) · [執行流程](#執行流程) · [文件](#文件) · [執行與測試](#執行與測試) · [常見問題](#常見問題)
 
 ## 專案簡介
 
-這是一個用於關聯式資料庫自然語言分析的 Agent Harness。語言模型負責撰寫 SQL；固定的 YAML 計畫與
-宣告式限制決定下一步執行哪個節點、節點能碰哪些工具、最多回傳多少資料列，以及請求何時必須停止。
-輸出不是分數，而是一條 SQL 加上背後的證據；某項檢查無法執行時，也會明確說明原因。
+QueryHarness 將自然語言問題轉為 SQL，並列出資料表結構、假設和驗證結果。YAML 計畫固定節點順序，模型負責產生內容，Harness 管理工具授權、呼叫配額、回傳列數與唯讀檢查。可先預覽候選 SQL，再決定是否執行。
 
-設計遵循三條規則：
+目前為 pre-1.0 MVP，支援一般帳號、系統管理員和由部署端開通的租戶管理員。共用部署及外部服務的適用條件見[專案現況](#專案現況)。
 
-- **模型不做路由。** YAML 計畫固定節點順序；`plan_id` 或 `auto_plan` 只決定執行哪份計畫，
-  `WorkflowRunner` 負責執行。
-- **唯讀是被強制的，不是被請求的。** 單一語句 AST 策略、`execute_sql` 內部的寫入檢查，以及驅動端
-  提供的防護（SQLite authorizer、ClickHouse 唯讀 profile）各自獨立生效。
-- **缺口就寫成缺口。** 跳過的執行、缺少的結構、mock 提供者與未驗證的關聯，都是明確的欄位、
-  警告或 `null`，不會是無聲的成功。
+![QueryHarness 工作區中的 SQL 和 SQLite 傳回的三張資料表](docs/optimization/results/full-project/final-result.png)
 
-這是面向單一管理員群組的 pre-1.0 MVP。[專案現況](#專案現況)列出哪些已接通、哪些只完成一部分、
-哪些刻意沒有做。
+畫面顯示實際 SQLite 範例資料庫的資料表名稱。這類中繼資料查詢無須呼叫模型。示範環境的其他產生請求使用模擬模型。 [工作區與行動版截圖](docs/optimization/full-project-frontend.md)
 
 ## 核心特性
 
@@ -57,13 +47,13 @@
   SSE 回傳 `QueryResponse`；MCP 將相同狀態、識別碼、SQL 與錯誤投影為工具結果字典。
 - **具硬性預算的提供者路由。** LiteLLM 可路由至 OpenAI、Anthropic、Google、DeepSeek、Qwen 或
   相容 OpenAI 的自建端點；`max_llm_calls_per_query`、重試、逾時與併發由 Harness 強制執行。
-- **MCP 雙向使用。** 四個 FastMCP 服務將 NL2SQL 與資料工具暴露給外部用戶端；同一行程也能使用
-  外部 MCP 工具。
+- **兩個 MCP 入口。** 工作區有資料庫、知識、向量和學習 4 組本機目錄，16 個工具中有 7 個、8 個資源中有 7 個已繫結本機處理常式。啟停只改變目錄的可用性。獨立 FastMCP 服務提供 9 個工具和 4 個資源（3 個固定資源、1 個範本），工廠預設位址為 `127.0.0.1:8090`。請另行啟動經驗證的 HTTP 或受信任的 stdio 傳輸。`python main.py` 會啟動 FastAPI 和網頁服務。
 
 ## 專案現況
 
-狀態以執行中的程式碼為準，不以設計文件為準。逐項矩陣見
-[docs/support-matrix.md](docs/support-matrix.md)。
+[整體驗收](docs/optimization/full-project-acceptance.md) · [支援矩陣](docs/support-matrix.md) · [API 與權限](docs/optimization/full-project-api.md) · [頁面與介面對照](docs/optimization/full-project-interface-matrix.md) · [工作流程與模型](docs/optimization/full-project-workflows.md) · [資料庫與 RAG](docs/optimization/full-project-database.md)
+
+專案包含 8 份 YAML 計畫、13 種已註冊節點，11 種方言中有 8 種實作了連線驅動程式，7 種通過本機或一次性實際資料庫測試。驗收採用合成業務資料與固定的模型回應。實際模型品質、業務準確率、費用及部署容量需在目標環境另行評估。
 
 | 領域 | 狀態 |
 |---|---|
@@ -79,40 +69,72 @@
 | 多租戶隔離 | **部分實作** —— 單 worker 和單機不可變多 worker 支援租戶工作台、REST 和 MCP HTTP。雙 worker 已在 MySQL 和 PostgreSQL 查詢目標驗收資料來源隔離、工作階段復原與拒絕設定漂移。[部署與驗收](docs/optimization/immutable-workers.md#v2-租户发布包) |
 | 品質與容量驗收 | 已實作凍結保留集評分、計畫配對擷取、租戶容量門檻及資源與帳單核驗，並通過合成情境測試。正式業務和生產驗收需要目標資料及部署。[驗收狀態](docs/optimization/remaining-implementation-roadmap-2026-11-20.md#集中实施与正式验收状态) |
 
+### 頁面與權限
+
+頁面入口為 `/`、`/login`、`/register` 和 `/workspace`。工作區透過 `GET /api/v1/auth/workspace` 確認身分並篩選[可見控制項](docs/optimization/results/full-project/ui-controls.md)。面板網址由 `/workspace` 加上片段組成，例如 `/workspace#query`。
+
+- `account` 可在 `#user` 管理自己的資料。
+- `tenant` 有 6 個面板。除了 `#user`，還可使用 `#query`、`#metrics`、`#schema`、`#domain`，以及用於租戶模型的 `#settings`。查詢目標由部署端設定。
+- `system` 有 11 個導覽項目及 `#user`。額外面板為 `#connect`、`#documents`、`#workbench`（直接 SQL）、`#workflow`、`#mcp` 和 `#learning`。`#settings` 包含系統設定。不可變部署模式下，受限的設定變更需離線維護。
+
 ## 快速開始
 
-**環境需求：** Python 3.12+、Node.js 22+（僅用於建置前端），以及 MySQL 8.0+ 帳號庫。沒有 MySQL
-時服務仍可啟動，但登入與註冊會被停用。
+[本機啟動與部署復原](docs/optimization/full-project-operations.md) · [設定項目清單](docs/optimization/full-project-inventory-config.csv)
+
+請準備 Python 3.12+、建置頁面用的 Node.js 22+，以及兩個獨立的 MySQL 8 資料庫，分別存放帳號與應用程式狀態。以下命令使用 Bash。Windows PowerShell 請將 `source .venv/bin/activate` 換成 `.\.venv\Scripts\Activate.ps1`。複製步驟僅在 `.env` 不存在時建立檔案，會保留現有設定。
 
 ```bash
 git clone https://github.com/Qorq-byte/QueryHarness.git
 cd QueryHarness
-
 python -m venv .venv
-source .venv/bin/activate                 # Windows: .venv\Scripts\activate
-pip install -e ".[dev]" -c constraints.txt
-
-npm ci --ignore-scripts && npm run build:frontend
-
-cp .env.example .env                      # Windows: copy .env.example .env
-# 設定 JWT_SECRET（32 字元以上）、REGISTRATION_TOKEN、AUTH_MYSQL_* 與 ADMIN_USER_IDS
-python main.py                            # http://localhost:8001 · API 文件在 /docs
+source .venv/bin/activate
+python -m pip install -e ".[dev]" -c constraints.txt
+npm ci --ignore-scripts
+npm run build:frontend
+python -c "from pathlib import Path; p=Path('.env'); p.exists() or p.open('xb').write(Path('.env.example').read_bytes())"
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-1. 開啟 <http://localhost:8001>，用 `REGISTRATION_TOKEN` 的邀請碼註冊。
-2. 在工作區連接目標資料庫（或呼叫 `POST /api/v1/databases/connect`）。
-3. 提問。工作區依節點串流顯示進度，SQL、驗證報告與結果表並排呈現。
+1. 全新部署請將產生的值填入 `JWT_SECRET`，妥善保管並保持穩定。去除前後空白後至少須有 32 個字元，`JWT_EXPIRE_MINUTES` 必須為正。若需註冊，請另設邀請碼 `REGISTRATION_TOKEN`，留空即停用註冊。
+2. 分別設定 `AUTH_MYSQL_*` 和 `MYSQL_*`，為各帳號授予在其資料庫建表及移轉所需的權限。將 `ADMIN_USER_IDS` 設為預設租戶中獲授權的使用者 ID。範例 `[1]` 會授權 ID 為 1 的使用者，請控管第一個註冊帳號。
+3. 本機示範先設 `LLM_MOCK_MODE=1` 和 `RAG_EMBEDDING_PROVIDER=mock`。請使用新副本或獨立的索引路徑。模擬 SQL 與向量可驗證應用程式流程，無法證明語意準確率或提供可靠的業務答案。
 
-沒有模型金鑰？路由會退回 mock 模式：回應結構完整，SQL 是佔位符，警告會說明這一點。沒有本機
-Ollama？在 `.env` 設定 `RAG_EMBEDDING_PROVIDER=mock`，改用決定性嵌入而非語意嵌入。
+離線示範時請在終端機環境設定 `LITELLM_LOCAL_MODEL_COST_MAP=True`，讓 LiteLLM 使用本機價格表。這是相依套件的變數，請勿寫入應用程式的 `.env`。
+
+```bash
+LITELLM_LOCAL_MODEL_COST_MAP=True LLM_MOCK_MODE=1 RAG_EMBEDDING_PROVIDER=mock python main.py
+```
+
+開啟 <http://127.0.0.1:8001/register> 或 <http://127.0.0.1:8001/login>。[互動式 API 文件](http://127.0.0.1:8001/docs)位於 `/docs`。系統管理員可在 `/workspace#connect` 連接目標資料庫並確認資料表結構，再至 `/workspace#query` 提問。下方範例使用獨立的 SQLite 測試資料庫。
+
+### 在工作區執行第一次查詢
+
+在另一個終端機依照[連接目標](#連接目標)中的 Python 程式碼建立 SQLite 範例資料庫。只使用網頁時，可略過後面的 curl 指令。
+
+1. 以系統管理員身分登入，在[資料庫連線](http://127.0.0.1:8001/workspace#connect)選擇 SQLite，輸入 `qh-demo.sqlite3`，先測試再連線。
+2. 開啟[資料表結構](http://127.0.0.1:8001/workspace#schema)，確認有 `orders`、`products`、`users` 三張資料表。
+3. 在 [SQL 工作區](http://127.0.0.1:8001/workspace#workbench)選取該資料庫，執行下方 SQL。範例資料庫的五筆訂單中有四筆已完成，一筆已取消。
+
+```sql
+SELECT status, COUNT(*) AS order_count
+FROM orders
+GROUP BY status
+ORDER BY status;
+```
+
+```text
+status     order_count
+cancelled  1
+completed  4
+```
 
 ## 安裝與設定
 
 ### 安裝
 
 ```bash
-pip install -e ".[dev]" -c constraints.txt   # 應用程式 + 測試與 lint 工具
-pip install -e ".[snowflake]"               # 可選 Snowflake 驅動（不在 constraints.txt 快照內）
+python -m pip install -e ".[dev]" -c constraints.txt   # 應用程式 + 測試與 lint 工具
+python -m pip install -e ".[snowflake]"               # 可選 Snowflake 驅動（不在 constraints.txt 快照內）
 ```
 
 執行期不需要 Node.js。Node 22+ 只用於 `npm run build:frontend`，將 `frontend_design/` 編譯到
@@ -120,18 +142,21 @@ pip install -e ".[snowflake]"               # 可選 Snowflake 驅動（不在 c
 
 ### 環境變數
 
-將 `.env.example` 複製為 `.env`。下表是最常需要調整的變數；其餘開關在範例檔案中都有註解。
+新環境請參考 [.env.example](.env.example)，範例繫結回環位址並關閉偵錯。省略變數時，[Settings](app/config/settings.py) 會採用 `APP_HOST=0.0.0.0`、`APP_DEBUG=true` 和 `MCP_SERVER_HOST=0.0.0.0`，請明確設定。下表列出範例值或執行階段限制。
 
-| 變數 | 預設值 | 用途 |
+| 變數 | 範例值或限制 | 用途 |
 |---|---|---|
-| `APP_HOST` / `APP_PORT` | `0.0.0.0` / `8001` | 綁定位址與連接埠 |
-| `DATABASE_URL` | `sqlite:///./data/app.db` | 本機應用程式儲存（不是帳號庫） |
-| `AUTH_MYSQL_HOST`、`AUTH_MYSQL_PORT`、`AUTH_MYSQL_USER`、`AUTH_MYSQL_PASSWORD`、`AUTH_MYSQL_DATABASE` | `127.0.0.1`、`3306`、`root`、空、`nl2sql_auth` | MySQL 帳號庫 |
+| `APP_HOST` / `APP_PORT` / `APP_DEBUG` | `127.0.0.1` / `8001` / `false` | FastAPI 監聽位址、連接埠與偵錯開關 |
+| `AUTH_MYSQL_HOST`, `AUTH_MYSQL_PORT`, `AUTH_MYSQL_USER`, `AUTH_MYSQL_PASSWORD`, `AUTH_MYSQL_DATABASE` | `127.0.0.1:3306` / `nl2sql_auth` | MySQL 帳號、租戶身分及權杖版本 |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | `127.0.0.1:3306` / `nl2sql_engine` | 儲存設定、領域記錄與回饋的應用程式資料庫 |
+| `DATABASE_URL` | `sqlite:///./data/app.db` | 舊設定。分析目標由工作區或連線 API 註冊 |
+| `TENANT_ADMIN_USER_IDS` / `TENANT_QUERY_PROFILES_PATH` | `{}` / 未設定 | 租戶管理員 ID 與部署端預先設定的查詢目標 |
+| `TENANT_LLM_ENDPOINTS` | `{}` | 各租戶獲准使用的模型端點 |
 | `JWT_SECRET` | 無 —— **必填** | 簽章金鑰；少於 32 字元或保留預設值會中止啟動 |
 | `REGISTRATION_TOKEN` | 空 | `POST /api/v1/auth/register` 需要的邀請碼；留空即關閉註冊 |
-| `ADMIN_USER_IDS` | `[1]` | 操作員允許清單；僅註冊不會自動取得權限 |
+| `ADMIN_USER_IDS` | `[1]` | 預設租戶中具有系統管理員權限的使用者 ID |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` / `DEEPSEEK_API_KEY` | 空 | 啟動時讀取的提供者憑證 |
-| `LLM_MOCK_MODE` | `false` | 強制 mock 路由，不呼叫真實提供者 |
+| `LLM_MOCK_MODE` | `false` | 設為 `1` 強制使用模擬語言模型。嵌入服務另行設定 |
 | `LLM_MAX_CONCURRENCY` / `LLM_TIMEOUT_SECONDS` / `LLM_RATE_LIMIT_RPM` | `4` / `30` / `60` | 單一行程的 LLM 限制 |
 | `QUERY_TIMEOUT_SECONDS` | `120` | 單次查詢的 HTTP/SSE 截止時間 |
 | `MAX_CONCURRENT_QUERIES` | `8` | 准入槽位；超出請求會收到 `503` |
@@ -139,7 +164,10 @@ pip install -e ".[snowflake]"               # 可選 Snowflake 驅動（不在 c
 | `RAG_EMBEDDING_PROVIDER` | `ollama` | `ollama`、`openai`、`bge` 或 `mock` |
 | `OLLAMA_BASE_URL` / `OLLAMA_EMBEDDING_MODEL` / `OLLAMA_EMBEDDING_DIM` | `http://127.0.0.1:11434` / `embeddinggemma` / `768` | 本機嵌入服務 |
 | `LLM_AUDIT_PATH` | 空 | 可選用量稽核檔案；留空即不落盤。預設不存 SQL |
-| `MCP_SERVER_HOST` / `MCP_SERVER_PORT` | `0.0.0.0` / `8080` | MCP 服務綁定 |
+| `MCP_SERVER_HOST` / `MCP_SERVER_PORT` | `127.0.0.1` / `8080` | Settings 欄位。獨立 FastMCP 工廠另有主機與連接埠參數 |
+| `RAG_LANCEDB_DIR` / `RAG_BM25_PATH` | `data/lancedb` / `data/bm25.db` | 切換嵌入模型或維度時，成對指定新的索引路徑 |
+
+兩組 MySQL 前綴分別搭配 `HOST`、`PORT`、`USER`、`PASSWORD` 與 `DATABASE`。請將範例中的 `root` 及空密碼換成各資料庫專用的認證資訊。查詢目標應使用資料庫原生的唯讀帳號。
 
 ### 宣告式設定
 
@@ -151,25 +179,42 @@ pip install -e ".[snowflake]"               # 可選 Snowflake 驅動（不在 c
 | `app/config/domains/*.yml` | 依領域的詞彙表、業務規則與術語對應 |
 | `app/config/subagents/*.yaml` | 限定範圍的子代理定義與交付目標 |
 
-`ConfigLoader` 與 `PlanLoader` 依檔案 mtime 熱更新，修改後對下一次請求生效，無需重新啟動。節點
-順序仍在計畫載入時固定；單一請求不能插入或跳過節點。
+計畫檔名必須與 YAML 的 `id` 一致。執行計畫依檔案修改時間重新載入，管理目錄的基本資訊來自啟動快照。自訂登錄項目為 `query_executable=false`。
 
-模型金鑰有兩個來源：啟動時的 `.env`，或 `PUT /api/v1/settings/llm`。後者先以 AES-GCM 加密再寫入
-MySQL，立即生效並跨重新啟動保留；`.env` 中的金鑰不會被回寫。
+### 連接實際模型
+
+預設租戶可設定 `DEEPSEEK_API_KEY` 等認證資訊，將 `LLM_MOCK_MODE` 設為 `0` 後重新啟動。在 `/workspace#settings` 啟用供應商，選擇該帳號可用的模型。以下以專案列出的 `deepseek-v4-flash` 為例。也可攜帶 Bearer 權杖，向 `PUT /api/v1/settings/llm` 提交下列設定，沿用現有金鑰並更新模型選擇。
+
+```json
+{
+  "default_model": "deepseek-v4-flash",
+  "providers": {
+    "deepseek": {
+      "enabled": true,
+      "models": [
+        "deepseek-v4-flash",
+        "deepseek-v4-pro"
+      ]
+    }
+  }
+}
+```
+
+從網頁輸入的金鑰會加密後寫入 MySQL，已儲存的金鑰優先於環境變數。儲存時請檢查 `runtime_applied` 與 `persistence`，`memory_only` 在重新啟動後會遺失。再用 `GET /api/v1/settings/llm` 確認 `runtime.active_model` 與 `runtime.mock_mode`。要確認實際模型可用，仍須在核准的資料與費用範圍內測試。租戶管理員需使用本租戶金鑰和 `TENANT_LLM_ENDPOINTS` 核准的 HTTPS 位址。嵌入模型需另外設定。
 
 ## 使用範例
 
 ### 註冊與登入
 
-只有設定 `REGISTRATION_TOKEN` 才開放註冊。邀請碼放在請求標頭，不在請求內容中。
+已有帳號可直接登入。送出前請替換範例欄位。互動登入可使用 `/login` 或 `/docs`，避免密碼留在終端機歷史記錄中。邀請碼填入 `X-Registration-Token` 標頭。將傳回的 `access_token` 用作 Bearer 權杖。
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/auth/register \
+curl -X POST http://127.0.0.1:8001/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -H "X-Registration-Token: <來自 .env 的值>" \
   -d '{"username":"admin","email":"admin@example.com","password":"<強密碼>"}'
 
-curl -X POST http://localhost:8001/api/v1/auth/login \
+curl -X POST http://127.0.0.1:8001/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"<強密碼>"}'
 # → {"access_token":"…","token_type":"bearer","user":{…}}
@@ -177,65 +222,73 @@ curl -X POST http://localhost:8001/api/v1/auth/login \
 
 ### 連接目標
 
+請使用一次性單 worker 環境與系統管理員權杖。在伺服器所在主機的同一專案目錄執行下列 Bash 命令。`read` 等待輸入時只貼上 `access_token` 的值。第一條命令以獨佔方式建立 `qh-demo.sqlite3`，若檔案已存在，請停止並選擇新的示範路徑。後續請求沿用連線回應中的 `db_id`，每次連線都會取得新 ID。
+
 ```bash
-curl -X POST http://localhost:8001/api/v1/databases/connect \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"db_type":"sqlite","config":{"path":"data/app.db"},"alias":"demo"}'
-# → {"status":"connected","db_id":"sqlite_demo_20261101143012", …}
+python - <<'PY'
+import sqlite3
+from pathlib import Path
+
+path = Path("qh-demo.sqlite3")
+path.touch(exist_ok=False)
+db = sqlite3.connect(path)
+try:
+    db.executescript(Path("tests/fixtures/test_schema.sql").read_text(encoding="utf-8"))
+finally:
+    db.close()
+PY
 ```
 
-查詢目標請使用資料庫原生的唯讀帳號。回傳的 `db_id` 就是查詢端點需要的目標識別碼。
+```bash
+read -rs TOKEN
+export TOKEN
+API=http://127.0.0.1:8001/api/v1
+curl -fsS "$API/auth/workspace" -H "Authorization: Bearer $TOKEN"
+DB_ID=$(curl -fsS "$API/databases/connect" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"db_type":"sqlite","config":{"path":"qh-demo.sqlite3"},"alias":"demo"}' \
+  | python -c "import json,sys; print(json.load(sys.stdin)['db_id'])")
+test -n "$DB_ID" && export DB_ID
+curl -fsS "$API/execute" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"database\":\"${DB_ID:?missing db_id}\",\"sql\":\"SELECT id FROM orders ORDER BY id\",\"max_rows\":3}"
+```
+
+測試資料有五筆訂單。預設限制下，直接查詢會傳回 `rows=[[1],[2],[3]]` 和 `truncated=true`，可獨立驗證實際的 SQLite 讀取。若連線失敗請停止，避免使用空的資料庫 ID 發送請求。
 
 ### 產生與驗證
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/query \
+curl -sS "$API/query" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"上個月收入最高的 10 個商品","domain":"ecommerce","dialect":"postgresql","database":"<db_id>","num_candidates":1,"execute":false}'
+  -d "{\"nl_text\":\"依遞增順序列出前 3 個訂單 ID\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false}"
 ```
 
-```jsonc
-// 已精簡：巢狀內容只保留承載決策的欄位。
-{
-  "query_id": "q_4f1c2a9b7e01",
-  "status": "completed",
-  "plan_id": "request_query",
-  "primary_sql": "SELECT p.name, SUM(o.amount) AS revenue FROM orders o JOIN products p ON p.id = o.product_id WHERE o.created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') GROUP BY p.name ORDER BY revenue DESC LIMIT 10",
-  "linked_tables": ["orders", "products"],
-  "validation": {
-    "passed": true, "syntax_ok": true, "schema_valid": true, "type_valid": true, "score": 0.95
-  },
-  "execution": null,
-  "confidence": 0.0,
-  "errors": [],
-  "warnings": []
-}
-```
-
-把 `"execute"` 設為 `true`，驗證通過後就會執行。執行物件包含 `columns`、`rows`、`row_count` 與
-`truncated`；資料列受 `MAX_RESULT_ROWS` 限制。
+預設計畫中，`execute=false` 用於預覽 SQL。要求執行前先檢查 `status`、`errors`、`warnings`、`primary_sql` 與 `validation`。實際模型在預覽時也可能產生費用。設為 `execute=true` 且讀取成功時，執行物件會包含 `columns`、`rows`、`row_count` 與 `truncated`。計畫可進一步縮小部署上限。
 
 ### 選擇工作流程計畫
 
-`request_query` 是預設計畫。另外五個計畫走同一個介面，並共用准入、唯讀檢查、資料列上限、語句逾時與
-LLM 預算：
+請求服務支援 8 份固定計畫。`auto_plan=true` 只在 `request_query` 和 `ez_query` 之間選擇。各計畫均受權限與執行限制約束，是否包含驗證或執行節點視計畫而定。
 
-| `plan_id` | 流水線 | 適用情境 |
+| 計畫 | 節點順序 | 條件 |
 |---|---|---|
-| `gensql_agentic` | 連結 → 生成 → 驗證 → 執行 | 不需要 NL 解析的標準流水線 |
-| `ez_query` | 連結 → 生成 → 執行 | 簡單讀取，驗證步驟可省 |
-| `reflection` | 生成 → 執行 → 反射 → 修正 → 執行 | 預期會執行失敗，需要一次自動修正 |
-| `chat_agentic` | 解析 → 檢索 → 生成 → 驗證 → 回覆 | 需要自然語言答覆，而不只是 SQL |
-| `explore` | 解析 → 檢索 → 格式化 | 只想看表與文件，不生成 SQL |
+| `request_query` | 解析 → 連結 → 產生 → 驗證 → 執行 | 預設計畫，需明確啟用執行 |
+| `gensql_agentic` | 連結 → 產生 → 驗證 → 執行 | 無獨立的自然語言解析節點 |
+| `ez_query` | 連結 → 產生 → 執行 | 無驗證節點，保留唯讀檢查 |
+| `reflection` | 連結 → 產生 → 執行 → 反思 | 需要修正時可再進行一次產生、執行與反思 |
+| `chat_agentic` | 解析 → 檢索 → 產生 → 驗證 → 回覆 | 回傳答覆和引用，不執行 SQL |
+| `explore` | 解析 → 檢索 → 格式化 | 回傳檢索引用，無需模型，不產生 SQL |
+| `metric_query` | 指標解析 → 驗證 → 執行 | 使用伺服器的指標目錄，無需模型 |
+| `candidate_review` | 解析 → 連結 → 產生 → 複核 → 驗證 → 執行 | 須設定 `CANDIDATE_REVIEW_ENABLED=true`，明確指定資料庫且只有一個候選 |
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/query \
+curl -sS "$API/query" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"列出訂單","database":"<db_id>","execute":true,"plan_id":"ez_query","num_candidates":1}'
+  -d "{\"nl_text\":\"依遞增順序列出前 3 個訂單 ID\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false,\"plan_id\":\"ez_query\"}"
 ```
 
 `reflection` 必須同時提供 `execute: true` 與 `database`，否則會在建立工作階段前就失敗。
-`metric_query` v1 使用固定的解析 → 驗證 → 執行計畫，不呼叫模型。
+`metric_query` 使用固定的解析 → 驗證 → 執行計畫，不呼叫模型。
 需設定伺服器 `METRIC_CATALOG_PATH`，明確指定指標名稱、版本、領域、資料庫和 `num_candidates: 1`。
 未設定有效目錄時回傳 `400 INVALID_REQUEST`。共用 worker 必須在啟用的發布套件內明確封存目錄，
 見[共用目錄設定與驗收](docs/optimization/shared-metric-catalog.md)。
@@ -260,37 +313,51 @@ MCP 也提供 `list_metrics`、`metric_query`；HTTP Bearer 驗證與本機行�
 ### SSE 串流
 
 ```bash
-curl -N -X POST http://localhost:8001/api/v1/query/stream \
+curl -N -sS "$API/query/stream" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"nl_text":"按月統計收入","database":"<db_id>","execute":false}'
+  -d "{\"nl_text\":\"依遞增順序列出前 3 個訂單 ID\",\"database\":\"${DB_ID:?missing db_id}\",\"dialect\":\"sqlite\",\"num_candidates\":1,\"execute\":false}"
 ```
 
-每個階段發出一個事件（`parse`、`schema`、`sql`、`validation`、`execution`），以 `done` 或
-`error` 結束。用戶端取消會關閉串流。
+先讀取 `workflow_start` 和 `stage` 生命週期事件，再依計畫處理 `parse`、`schema`、`sql`、`validation`、`execution` 等資料。工作流程失敗可能先送出 `error` 再送出 `done`，基礎設施故障可能只送出 `error`。重試前請先檢查最終狀態。
 
 ### Python 用戶端
 
 ```python
+import os
+
 import httpx
 
 response = httpx.post(
-    "http://localhost:8001/api/v1/query",
-    headers={"Authorization": f"Bearer {token}"},
-    json={"nl_text": "按月統計收入", "database": db_id, "execute": False},
-    timeout=120,
+    "http://127.0.0.1:8001/api/v1/query",
+    headers={"Authorization": "Bearer " + os.environ["TOKEN"]},
+    json={
+        "nl_text": "依遞增順序列出前 3 個訂單 ID",
+        "database": os.environ["DB_ID"],
+        "dialect": "sqlite",
+        "execute": False,
+        "num_candidates": 1,
+    },
+    timeout=125,
+    trust_env=False,
 )
+response.raise_for_status()
 payload = response.json()
-print(payload["primary_sql"], payload["validation"]["passed"])
+print(payload["status"], payload.get("primary_sql"), payload.get("validation"))
+print(payload.get("warnings"), payload.get("errors"))
 ```
+
+示範完成後，執行 `curl -fsS -X DELETE "$API/databases/$DB_ID" -H "Authorization: Bearer $TOKEN"` 中斷這次連線，再執行 `unset TOKEN DB_ID`。中斷連線後 SQLite 檔案仍會保留在磁碟上。
 
 ### 直接 SQL 與其他端點
 
 | 端點 | 方法 | 用途 |
 |---|---|---|
-| `/api/v1/execute` | POST | 繞過 NL 流水線直接執行 SQL；仍然唯讀 |
+| `/api/v1/execute` | POST | 系統管理員直接執行唯讀 SQL |
 | `/api/v1/query/generate` | POST | 只產生；不連結結構、不驗證、不執行 |
-| `/api/v1/schema/{db_id}` | GET | 結構快照；`/refresh` 重新內省 |
+| `/api/v1/schema/{db_id}` | GET | 結構快照。使用 `POST /api/v1/schema/{db_id}/refresh` 重新整理 |
 | `/api/v1/settings/llm` | GET/PUT | 提供者與預設模型；金鑰永不回顯 |
+| `/api/v1/settings/harness` | GET | 檢視生效的政策，寫入會傳回 409 |
+| `/api/v1/settings/rag` | GET/PUT | 設定融合權重並檢查生效值 |
 | `/health`、`/health/ready` | GET | 存活與就緒（初始化、帳號庫、非 mock 模型、至少一個已連線資料庫） |
 
 ### 回應語意
@@ -308,7 +375,11 @@ print(payload["primary_sql"], payload["validation"]["passed"])
 
 ## 執行流程
 
-頂部示意圖由 `scripts/render_runtime_flow.py` 產生，描述的是實際發布的鏈路，不是錄製的執行軌跡。
+<a href="assets/runtime-flow-static.svg"><img src="assets/runtime-flow.svg" width="1000" alt="精簡執行流程圖：啟動列、入口與准入列、固定 request_query 計畫、五個節點、回應卡，以及護欄與分支腳註"></a>
+
+*生成式示意圖，不是執行紀錄。[靜態版](assets/runtime-flow-static.svg) · [圖中畫了什麼](docs/runtime-flow.md)。*
+
+本節示意圖由 `scripts/render_runtime_flow.py` 產生，描述的是實際發布的鏈路，不是錄製的執行軌跡。
 圖分四步：
 
 - **啟動** —— `main.py` → `create_app()` → lifespan 探測 → `:8001`。探測失敗只降級命名元件；
@@ -332,67 +403,82 @@ print(payload["primary_sql"], payload["validation"]["passed"])
 
 ## 文件
 
+[本機啟動與部署復原](docs/optimization/full-project-operations.md) · [工作區與行動版截圖](docs/optimization/full-project-frontend.md) · [各測試套件結果](docs/optimization/results/full-project/test-summary.json) · [效能與資源比較](docs/optimization/full-project-performance.md) · [更新日誌](CHANGELOG.md)
+
 - [使用說明](docs/usage.md) —— 帳號、目標、請求欄位、回應證據、端點。
 - [架構](docs/architecture.md) —— Harness 不變量、分層、目錄結構、設計取捨。
 - [支援矩陣](docs/support-matrix.md) —— 功能狀態、資料庫、模型。
-- [缺口收口計畫](docs/optimization/gap-closure-plan-2026-11-16.md) —— 哪些已接線、哪些仍未做，以及多租戶與基線草案。
-- [完成路徑與驗收](docs/optimization/completion-path-2026-11-17.md) —— 階段、目前證據與外部阻塞。
 - [執行流程](docs/runtime-flow.md) —— 圖中聲明了什麼，以及如何重新產生。
 - [查詢契約](docs/optimization/query-contract.md) —— 狀態碼與錯誤語意。
 - [節點開發](docs/node-development.md) —— 節點生命週期與骨架。
 - [部署與復原](docs/optimization/immutable-workers.md) —— 固定設定多 worker 的約束。
 
+歷史工程計畫 · [缺口收口計畫](docs/optimization/gap-closure-plan-2026-11-16.md) · [完成路徑與驗收](docs/optimization/completion-path-2026-11-17.md)
+
 ## 執行與測試
+
+### 本機驗證紀錄 · 2026-12-20
+
+離線回歸測試通過 5181 項，1 項因平台限制略過。175 項實際資料庫測試中，171 項已在隔離環境通過，4 項 Snowflake 測試需要專用帳號。瀏覽器檢查涵蓋 12 個面板及 7 種檢視區大小。以上為本機測試紀錄，主分支最新 CI 狀態請見頁首徽章。
+
+[各測試套件結果](docs/optimization/results/full-project/test-summary.json) · [效能與資源比較](docs/optimization/full-project-performance.md)
 
 ### 執行
 
 ```bash
-python main.py                 # APP_PORT 可覆寫 8001
-curl http://localhost:8001/health
-curl http://localhost:8001/health/ready
+python main.py
+```
+
+```bash
+curl http://127.0.0.1:8001/health
+curl http://127.0.0.1:8001/health/ready
 ```
 
 初始化與關閉由 FastAPI lifespan 統一負責：目錄註冊、儲存、帳號庫、RAG 與持久化的 LLM 路由在啟動
 時初始化；關閉時釋放連線、子代理、RAG 引擎與路由。
 
+`/health` 檢查存活。單 worker 的 `/health/ready` 需要初始化完成、帳號庫可用、模型路由處於非模擬狀態且已有註冊的資料庫。介面讀取登錄狀態，不會即時執行 SQL 或呼叫模型。模擬模式下此處通常傳回 503。共用 worker 另檢查應用程式儲存、RAG 與目前的發行套件。缺少前端建置產物時，頁面路由傳回 `503 FRONTEND_NOT_BUILT`。
+
 ### 測試
 
-```bash
-pytest                                  # 全量（asyncio_mode=auto）
-pytest -m "not real_database"           # CI 預設；不依賴外部服務
-pytest tests/test_nodes/                # 單一目錄
-pytest -k "test_execute"                # 依關鍵字篩選
-DE_REAL_DB_TESTS=1 pytest tests/real_db # 一次性 PostgreSQL/MySQL 執行個體
-```
+請在乾淨副本使用暫存空間與模擬模型。預設 CI 使用本機的 SQLite、DuckDB、LanceDB、FTS5，搭配合成模型回應和模擬傳輸。MySQL 與 PostgreSQL 驗收腳本需要 Docker，並會建立暫時服務。請與日常執行目錄分開測試。
 
-測試使用真實 SQLite、DuckDB、LanceDB 與 FTS5，不做 mock。共享 fixture 從
-`tests/fixtures/test_schema.sql` 建構電子商務結構（`users`、`products`、`orders`）。
+實際資料庫驗收腳本使用 Docker 的 Linux 容器模式。請先快取 `postgres:16` 與 `mysql:8.4`，腳本啟動時使用 `--pull=never`。`--mysql-recovery` 會為復原測試另啟一個 MySQL 執行個體。
+
+```bash
+export LITELLM_LOCAL_MODEL_COST_MAP=True RAG_EMBEDDING_PROVIDER=mock
+python -m pytest -m "not real_database"
+python -m pytest tests/test_nodes/
+python -m pytest -k "test_execute"
+REPORT_DIR=$(mktemp -d)
+python -m scripts.run_real_db_tests --mysql-recovery --timeout 3600 --output "${REPORT_DIR:?}/real-db.json"
+```
 
 ### 品質閘門
 
 ```bash
 ruff check .                            # 行寬 100、py312、E/F/I/N/W/UP/B/C4/SIM
-mypy app/                               # strict；CI 核心之外仍有已知債務
+mypy app/
 npm run check:frontend                  # 頁面編譯與函式契約
 npm run check:frontend:build            # 可重現建置；失敗時保留舊產物
 python -m scripts.check_dependencies    # 依賴與環境一致性
-python scripts/check_readmes.py         # 章節對齊、本地連結、流程圖動畫
+python scripts/check_readmes.py         # 章節、連結、截圖、SQLite 範例及流程圖
 ```
 
-CI 核心（`checks.yml`）執行同一組閘門，外加 `pytest -m 'not real_database'`。
+CI 執行 `mypy app/`、Ruff、前端檢查與 `pytest -m "not real_database"`。
 `real-databases.yml` 啟動一次性 PostgreSQL 16 與 MySQL 8.4 服務並執行 `tests/real_db`。
 
 ### 評估與壓測
 
-這些是離線工具，不是正確性基準：
+每次執行請使用新的私有輸出目錄。執行會呼叫實際模型的指令前，先確認所需清單和授權。
 
 ```bash
-python scripts/evaluate_sql_contracts.py     # 契約級 SQL 檢查
-python scripts/evaluate_quality.py           # 合成品質報告
-python scripts/run_nl2sql_acceptance.py      # 凍結集批次驗收
-python scripts/run_real_db_tests.py          # 驅動級驗收
-python scripts/load_test.py                  # 有界併發探測
-python -m scripts.run_synthetic_baseline --output data/synthetic-baseline-20261118/aggregate.json --requests 20 --rows 1000
+REPORT_DIR=$(mktemp -d)
+python -m scripts.evaluate_sql_contracts --output "${REPORT_DIR:?}/sql.json"
+python -m scripts.evaluate_quality --output "${REPORT_DIR:?}/retrieval.json"
+python -m scripts.load_test --output "${REPORT_DIR:?}/load.json" --requests 20 --rows 1000
+python -m scripts.run_synthetic_baseline --output "${REPORT_DIR:?}/synthetic/aggregate.json" --requests 20 --rows 1000
+python -m scripts.run_nl2sql_acceptance --help
 ```
 
 彙總入口會在單一報告記錄所有 fixture 雜湊與分母。合成套件評估的是契約一致，不是業務正確性，
@@ -401,10 +487,10 @@ python -m scripts.run_synthetic_baseline --output data/synthetic-baseline-202611
 ## 目錄結構
 
 ```text
-app/api/             create_app() 工廠、13 個路由、操作員相依、靜態前端
-app/workflow/        請求服務、計畫執行期與選擇、QueryResponse 契約、7 個 YAML 計畫
+app/api/             FastAPI 工廠，85 條 OpenAPI 路徑、96 個操作，身分驗證與靜態頁面
+app/workflow/        請求服務、計畫執行期與選擇、QueryResponse 契約、8 個 YAML 計畫
 app/harness/         PlanLoader · WorkflowRunner · 權限 · 約束 · 工作階段
-app/nodes/           12 個已註冊節點；request_query 的五個是主鏈路
+app/nodes/           13 個已註冊節點；request_query 的五個是主鏈路
 app/core/            NL 解析、提示建構、SQL 產生與驗證
 app/db/              連線、結構內省、方言適配器、固定的查詢目標
 app/rag/             LanceDB 向量、BM25/FTS5、RRF 融合、索引維護
@@ -412,7 +498,7 @@ app/knowledge/       Schema 圖、詞彙表、業務規則、檢索原語
 app/learning/        回饋收集、編輯模式分析、已審查規則儲存
 app/llm/             LiteLLM 路由、預算、完成策略、用量、金鑰加密
 app/auth/            JWT 簽發、MySQL 使用者庫、管理員閘門
-app/mcp/             四個 FastMCP 服務與外部工具用戶端
+app/mcp/             4 組本機目錄、獨立 FastMCP 服務與外部工具用戶端
 app/evaluation/      凍結驗收集、契約套件、預測匯出
 assets/              執行流程圖（動態與靜態）
 docs/                使用、架構、支援矩陣、逐階段工程紀錄
@@ -423,13 +509,21 @@ tests/               單元、整合、e2e 與 real_db 套件
 
 ## 常見問題
 
+### 啟動疑難排解
+
+| 現象 | 檢查方式 |
+|---|---|
+| 頁面傳回 `FRONTEND_NOT_BUILT` | 在執行服務的儲存庫根目錄依序執行 `npm ci --ignore-scripts` 及 `npm run build:frontend`。 |
+| 註冊關閉或只能查看個人設定 | 核對 `REGISTRATION_TOKEN`。以 `GET /api/v1/auth/workspace` 確認身分，再核對管理員 ID。 |
+| `/health` 為 200，`/health/ready` 為 503 | 查看 `components` 與 `connected_database_count`。模擬模型會使就緒檢查失敗。登錄數量無法證明連線可用。 |
+| 儲存的模型與執行中的模型不同 | 核對 `runtime.active_model`、`runtime.mock_mode`、金鑰、啟用開關及儲存狀態。 |
+| 重新啟動後索引顯示待重新整理 | 確認資料庫 ID，備份兩套索引後依資料庫重建。更換嵌入模型時請用新目錄。 |
+
 **需要付費模型金鑰嗎？**
-不需要。沒有金鑰時路由使用 mock 模式：流水線能端到端跑通，SQL 是佔位符，`warnings` 會寫
-`MOCK LLM`。適合驗證 Harness，不適合當作業務答案。
+本機示範可設 `LLM_MOCK_MODE=1` 和 `RAG_EMBEDDING_PROVIDER=mock`。租戶缺少獲准模型時，無法借用系統路由。
 
 **一定要安裝 MySQL 嗎？**
-帳號功能需要。帳號庫與查詢目標是兩套東西。`init_auth_db()` 失敗時服務仍會啟動，但登入與註冊
-會被停用。
+登入及持久化設定需要 MySQL。單 worker 可在 MySQL 故障時繼續啟動。帳號庫無法使用會阻擋驗證，應用程式儲存啟動失敗或無法讀取模型設定時，啟動路由會進入模擬模式。
 
 **為什麼 `confidence` 恆為 `0`？**
 因為沒有測過經校正的機率，報一個數字就是編造精度。請看每個候選的 `evidence`。
@@ -446,16 +540,14 @@ SQLite、DuckDB、PostgreSQL、MySQL、ClickHouse、Trino、StarRocks 有唯讀�
 單 worker 和單機不可變多 worker 部署可按租戶開放查詢、領域和模型設定，由部署端預先設定資料來源。不可變模式透過停機維護更新設定。系統管理由預設租戶管理員操作。[設定說明](docs/usage.md#tenant-operator-setup)
 
 **為什麼啟動時報 JWT 錯誤？**
-`JWT_SECRET` 缺少、仍是 `change-me-in-production`，或不足 32 字元。這是 `create_app()` 中
-刻意的 fail-closed 檢查。
+請確認 `JWT_SECRET` 去除前後空白後至少有 32 個字元，且 `JWT_EXPIRE_MINUTES` 為正數。
 
 **怎麼新增節點或計畫？**
 讀 [CONTRIBUTING.md](CONTRIBUTING.md) 與 [docs/node-development.md](docs/node-development.md)。
 節點實作 `setup_input → execute → update_context`；計畫是帶固定 `node_order` 的 YAML。
 
 **Windows 要注意什麼？**
-用 `.venv\Scripts\activate` 啟用，用 `copy .env.example .env` 複製，curl 範例建議在 PowerShell
-或 Git Bash 執行。Windows 會自動安裝 `tzdata`。
+PowerShell 使用 `.\.venv\Scripts\Activate.ps1` 啟用環境。Bash 範例請在 Git Bash 中執行。Windows 會自動安裝 `tzdata`。
 
 ## 貢獻
 
@@ -473,7 +565,7 @@ SQLite、DuckDB、PostgreSQL、MySQL、ClickHouse、Trino、StarRocks 有唯讀�
 
 - 唯讀 SQL 由單一語句 AST 策略與 `execute_sql` 內部的獨立寫入檢查共同強制；SQLite 與 ClickHouse
   另有驅動端防護，部署時應使用資料庫原生的唯讀帳號。
-- `JWT_SECRET` 不足 32 字元會中止啟動。
+- `JWT_SECRET` 去除前後空白後不足 32 個字元會中止啟動。
 - 透過工作區設定的提供者金鑰先經 AES-GCM 加密再落庫，任何端點都不會回顯。
 - 可選用量稽核預設不存問題文字，也不存 SQL。
 - 未列出的工具由 `PermissionManager` 預設拒絕；資料列、重試、逾時與 LLM 呼叫上限不受模型控制。
