@@ -149,7 +149,6 @@ async def test_real_settings_persist_and_reload_without_reapplying_on_get(active
     assert "top_k" in read["legacy_ignored_fields"]
     engine.close_rag_engine()
     api_settings._settings_store.clear()
-    api_settings._settings_store.update(await api_settings._read_settings_snapshot())
     restarted = await engine.initialize_rag_engine()
     assert restarted.schema_rag.rrf_alpha == 0.9
 
@@ -431,3 +430,82 @@ def test_rag_configuration_keeps_existing_administrator_boundary(auth_token_stat
         client.put("/api/v1/settings/rag", headers=headers, json={"vector_weight": 0.2}).status_code
         == 403
     )
+
+
+async def test_manual_refresh_bypasses_ttl_and_reports_partial_failure(active):
+    from app.api.learning import refresh_rag_index
+    from app.db.connections import DatabaseType
+
+    same = await ConnectionFactory.create(DatabaseType.SQLITE, {}, "same")
+    same.execute("CREATE TABLE old(id INT)")
+    try:
+        assert (await refresh_rag_index())["databases_refreshed"] == {"same": True}
+        assert not active.index_refresher.needs_refresh("same")
+        assert await active.index_refresher.refresh_all() == {}
+        same.execute("CREATE TABLE fresh(id INT)")
+        broken = await ConnectionFactory.create(DatabaseType.SQLITE, {}, "broken")
+        broken.close()
+        result = await refresh_rag_index()
+        assert result["status"] == "partial"
+        assert result["count"] == 1
+        assert result["failed"] == ["broken"]
+        assert result["databases_refreshed"] == {"same": True, "broken": False}
+        hits = await active.schema_rag.find_relevant_tables("fresh", db_id="same")
+        assert any(hit.table_name == "fresh" for hit in hits)
+    finally:
+        await ConnectionFactory.aclose("broken")
+        await ConnectionFactory.aclose("same")
+
+
+async def test_provider_closed_after_cancelled_startup_and_normal_shutdown(active, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    first = AsyncMock()
+    monkeypatch.setattr(active.embedding_generator.provider, "aclose", first)
+    await engine.aclose_rag_engine()
+    await engine.aclose_rag_engine()
+    first.assert_awaited_once()
+    second = MockEmbeddingProvider(16)
+    close = AsyncMock()
+    monkeypatch.setattr(second, "aclose", close)
+    monkeypatch.setattr(engine, "_create_embedding_provider", lambda: second)
+    monkeypatch.setattr(engine, "_index_all_connected_schemas",
+                        AsyncMock(side_effect=asyncio.CancelledError))
+    with pytest.raises(asyncio.CancelledError):
+        await engine.initialize_rag_engine()
+    close.assert_awaited_once()
+    assert engine._engine is None
+
+
+async def test_sparse_only_omits_embedding_and_dense_metadata(active, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from app.models.rag_document import Document
+    from app.models.rag_settings import FusionWeights
+
+    await active.document_store.index_documents([
+        Document("one", content="needle", keywords=["search"]),
+        Document("two", domain="private", content="needle"),
+    ])
+    engine.apply_fusion_weights(FusionWeights(0.0))
+    embed = AsyncMock(side_effect=AssertionError("dense branch should not run"))
+    monkeypatch.setattr(active.embedding_generator, "embed_search_query", embed)
+    hits = await active.document_store.search("needle", domain="")
+    assert len(hits) == 1 and hits[0].parent_doc_id == "one"
+    assert hits[0].dense_rank is None and hits[0].keywords == ["search"]
+    assert not await active.document_store.search("absent")
+    await active.metric_rag.match_metrics("absent")
+    await active.schema_rag.find_relevant_tables("absent")
+    embed.assert_not_called()
+
+    engine.apply_fusion_weights(FusionWeights(1.0))
+    embed.side_effect = None
+    embed.return_value = [0.2] * 16
+    sparse = Mock(side_effect=AssertionError("sparse branch should not run"))
+    monkeypatch.setattr(active.bm25_index, "search", sparse)
+    await active.document_store.search("needle")
+    await active.metric_rag.match_metrics("needle")
+    await active.schema_rag.find_relevant_tables("needle")
+    embed.return_value = None  # The shared HTTP provider is disabled for this tenant.
+    assert await active.document_store.search("needle") == []
+    sparse.assert_not_called()

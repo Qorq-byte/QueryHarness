@@ -13,7 +13,6 @@ Usage::
     from app.knowledge.retrieval.embedding import MockEmbeddingProvider, EmbeddingGenerator
     from app.knowledge.retrieval.lancedb_store import LanceDBStore
     from app.knowledge.retrieval.bm25_index import BM25Index
-from app.knowledge.retrieval.filters import literal
 
     store = DocumentStore(
         lancedb_store=LanceDBStore(dimension=256),
@@ -38,7 +37,8 @@ from typing import Any
 
 from app.knowledge.retrieval.bm25_index import BM25Index
 from app.knowledge.retrieval.embedding import EmbeddingGenerator, MockEmbeddingProvider
-from app.knowledge.retrieval.filters import literal
+from app.knowledge.retrieval.hybrid_search import search_index
+from app.knowledge.retrieval.index_sync import replace_records
 from app.knowledge.retrieval.lancedb_store import (
     NAMESPACE_DOCUMENTS,
     LanceDBStore,
@@ -239,6 +239,7 @@ _INDEXED_META_KEYS: tuple[str, ...] = (
     "language",
     "content",
     "embedding_text",
+    "keywords",
 )
 
 
@@ -254,7 +255,7 @@ def _extract_index_meta(doc: Any) -> dict[str, Any]:
 
 def _row_to_doc_result(row: dict[str, Any]) -> DocumentSearchResult:
     """Convert a fused result dict to DocumentSearchResult."""
-    keywords = _parse_json_list(row.get("keywords_json", "[]"))
+    keywords = _parse_json_list(row.get("keywords_json", row.get("keywords", [])))
 
     return DocumentSearchResult(
         doc_id=str(row.get("doc_id", "")),
@@ -414,27 +415,12 @@ class DocumentStore:
         ):
             raise ValueError("Embedding batch count/dimension mismatch; existing index preserved")
 
-        # 3. Delete existing chunks from LanceDB for these parent doc_ids
         parent_ids = {d.doc_id for d in docs}
-        for pid in parent_ids:
-            self._bm25.delete_by_field(self._namespace(), "parent_doc_id", pid)
-            self._bm25.delete(self._namespace(), pid)
-            self._lancedb.delete(
-                self._namespace(),
-                f"parent_doc_id = {literal(pid)} OR doc_id = {literal(pid)}",
-            )
-        # Also delete by chunk-level doc_ids (re-index of same doc)
-        chunk_ids_str = ", ".join(literal(c.doc_id) for c in all_chunks)
-        self._lancedb.delete(self._namespace(), f"doc_id IN ({chunk_ids_str})")
-
-        # 4. Insert into LanceDB
         lancedb_records = [
             document_to_record(chunk, vec)
             for chunk, vec in zip(all_chunks, emb_result.vectors, strict=False)
         ]
-        self._lancedb.insert(self._namespace(), lancedb_records)
 
-        # 5. Insert into BM25
         bm25_docs: list[dict[str, Any]] = []
         for chunk in all_chunks:
             bm25_text = chunk.embedding_text
@@ -448,7 +434,10 @@ class DocumentStore:
                     "metadata": _extract_index_meta(chunk),
                 }
             )
-        self._bm25.index(self._namespace(), bm25_docs, language=language)
+        replace_records(
+            self._lancedb, self._bm25, self._namespace(), parent_ids,
+            lancedb_records, bm25_docs, language, by_parent=True,
+        )
 
         return len(all_chunks)
 
@@ -483,63 +472,16 @@ class DocumentStore:
         Returns:
             List of :class:`DocumentSearchResult`, sorted by RRF score (best first).
         """
-        fusion = self._rrf  # Keep one configuration across embedding awaits.
-        # Build LanceDB filter expression
-        filters: list[str] = []
-        if content_type:
-            filters.append(f"content_type = {literal(content_type)}")
-        if domain:
-            filters.append(f"domain = {literal(domain)}")
-        filter_expr = " AND ".join(filters) if filters else None
-
-        # 1. Dense search (LanceDB)
-        query_vec = await self._embedding.embed_search_query(query)
-        dense_raw = self._lancedb.search(
-            self._namespace(),
-            query_vec,
-            top_k=max(top_k * 2, 20),
-            filter_expr=filter_expr,
-        ) if query_vec is not None else []
-        dense_results: list[dict[str, Any]] = []
-        for row in dense_raw:
-            dist = row.get("_distance", 1.0)
-            dense_results.append(
-                {
-                    **row,
-                    "score": 1.0 / (1.0 + dist),
-                }
-            )
-
-        # 2. Sparse search (BM25)
-        sparse_raw = self._bm25.search(
-            self._namespace(),
-            query,
-            top_k=max(top_k * 2, 20),
-            language=language,
-            metadata_filter={
-                key: value
-                for key, value in {"domain": domain, "content_type": content_type}.items()
-                if value
-            },
+        fused = await search_index(
+            self._namespace(), query, self._lancedb, self._bm25,
+            self._embedding, self._rrf, top_k=top_k, language=language,
+            domain=domain, content_type=content_type,
         )
-        sparse_results: list[dict[str, Any]] = []
-        for row in sparse_raw:
-            unpacked: dict[str, Any] = dict(row)
-            meta = unpacked.pop("metadata", {})
-            if isinstance(meta, dict):
-                unpacked.update(meta)
-            sparse_results.append(unpacked)
-
-        # 3. RRF fusion
-        fused = fusion.fuse(dense_results, sparse_results, top_k=top_k)
-
-        # 4. Convert to DocumentSearchResult
         results = [_row_to_doc_result(r) for r in fused]
 
-        # 5. Post-filter (BM25 has no server-side filter)
         if content_type:
             results = [r for r in results if r.content_type == content_type]
-        if domain:
+        if domain is not None:
             results = [r for r in results if r.domain == domain]
 
         return results
@@ -587,11 +529,19 @@ class DocumentStore:
 
     def delete_document(self, doc_id: str) -> None:
         """Remove a document and its chunks from the current tenant's index."""
-        namespace = self._namespace()
-        predicate = f"doc_id = {literal(doc_id)} OR parent_doc_id = {literal(doc_id)}"
-        self._lancedb.delete(namespace, predicate)
-        self._bm25.delete_by_field(namespace, "parent_doc_id", doc_id)
-        self._bm25.delete(namespace, doc_id)
+        replace_records(
+            self._lancedb, self._bm25, self._namespace(), {doc_id}, [], [], by_parent=True,
+        )
+
+    def list_documents(
+        self, *, limit: int = 20, offset: int = 0,
+        domain: str | None = None, title: str | None = None, doc_id: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Return current-tenant parents without loading text or vectors."""
+        return self._bm25.list_documents(
+            self._namespace(), limit=limit, offset=offset, domain=domain, title=title,
+            doc_id=doc_id,
+        )
 
     def clear(self) -> None:
         """Remove all indexed document chunks from both backends."""

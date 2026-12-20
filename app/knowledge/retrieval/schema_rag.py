@@ -43,6 +43,7 @@ from app.auth.tenant import DEFAULT_TENANT_ID, get_current_tenant_id
 from app.knowledge.retrieval.bm25_index import BM25Index
 from app.knowledge.retrieval.embedding import EmbeddingGenerator, MockEmbeddingProvider
 from app.knowledge.retrieval.filters import literal
+from app.knowledge.retrieval.hybrid_search import search_index
 from app.knowledge.retrieval.lancedb_store import (
     NAMESPACE_SCHEMA_METADATA,
     LanceDBStore,
@@ -234,11 +235,11 @@ class SchemaMetadataRAG:
         if before_replace is not None and replace_db_id is None:
             raise ValueError("Source validation requires database replacement")
         if replace_db_id is not None:
-            from app.db.runtime import gate
+            from app.db.runtime import temporary_gate
 
             self._tenant_state()  # Load existing recovery markers before writing a new one.
             namespace = tenant_namespace(self.NAMESPACE)
-            async with gate(("schema-rag-replace", id(self), namespace, replace_db_id)):
+            async with temporary_gate(("schema-rag-replace", id(self), namespace, replace_db_id)):
                 marker = self._begin_replacement(replace_db_id)
                 result = await self._index_schemas(
                     docs, language, replace_db_id=replace_db_id, before_replace=before_replace,
@@ -444,56 +445,13 @@ class SchemaMetadataRAG:
         Returns:
             List of :class:`SchemaSearchResult`, sorted by RRF score (best first).
         """
-        fusion = self._rrf  # Keep one configuration across embedding awaits.
-        namespace = tenant_namespace(self.NAMESPACE)
-        self._check_available(db_id)
-        # 1. Generate query embedding
-        query_vec = await self._embedding.embed_search_query(query)
-        self._check_available(db_id)
-
-        # 2. Dense search (LanceDB)
-        filter_expr = f"db_id = {literal(db_id)}" if db_id else None
-        dense_raw = self._lancedb.search(
-            namespace,
-            query_vec,
-            top_k=max(top_k * 2, 20),  # oversample for better fusion
-            filter_expr=filter_expr,
-        ) if query_vec is not None else []
-        # Normalise LanceDB distance → pseudo-score (lower distance = better)
-        dense_results: list[dict[str, Any]] = []
-        for row in dense_raw:
-            dist = row.get("_distance", 1.0)
-            dense_results.append(
-                {
-                    **row,
-                    "score": 1.0 / (1.0 + dist),  # convert distance to similarity score
-                }
-            )
-
-        # 3. Sparse search (BM25)
-        sparse_raw = self._bm25.search(
-            namespace,
-            query,
-            top_k=max(top_k * 2, 20),
-            language=language,
-            metadata_filter={"db_id": db_id} if db_id else {},
+        fused = await search_index(
+            tenant_namespace(self.NAMESPACE), query, self._lancedb, self._bm25,
+            self._embedding, self._rrf, top_k=top_k, language=language,
+            db_id=db_id, check_available=self._check_available,
         )
-        # Unpack BM25 metadata → top-level fields so RRF merge works correctly
-        sparse_results: list[dict[str, Any]] = []
-        for row in sparse_raw:
-            unpacked: dict[str, Any] = dict(row)
-            meta = unpacked.pop("metadata", {})
-            if isinstance(meta, dict):
-                unpacked.update(meta)  # surface db_id, table_name, etc.
-            sparse_results.append(unpacked)
-
-        # 4. RRF fusion
-        fused = fusion.fuse(dense_results, sparse_results, top_k=top_k)
-
-        # 5. Convert to SchemaSearchResult
         results = [_row_to_schema_result(r) for r in fused]
 
-        # 6. Post-filter by db_id if requested (BM25 has no server-side filter)
         if db_id:
             results = [r for r in results if r.db_id == db_id]
 
@@ -503,10 +461,10 @@ class SchemaMetadataRAG:
 
     async def clear_database(self, db_id: str) -> SchemaIndexClearResult:
         """Compensated scoped clear; the service also serializes full source refreshes."""
-        from app.db.runtime import gate
+        from app.db.runtime import temporary_gate
 
         namespace = tenant_namespace(self.NAMESPACE)
-        async with gate(("schema-rag-replace", id(self), namespace, db_id)):
+        async with temporary_gate(("schema-rag-replace", id(self), namespace, db_id)):
             dense_count, sparse_count = self._replace_database(db_id, [], [], "auto")
             self._finish_replacement(self._marker_path(db_id))
             return SchemaIndexClearResult(dense_count, sparse_count)

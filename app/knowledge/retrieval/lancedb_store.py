@@ -25,8 +25,10 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import os
 import re
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, cast
 
 import pyarrow as pa
@@ -235,27 +237,66 @@ class LanceDBStore:
                 "format_version": 1,
             }
             if manifest.exists():
-                if json.loads(manifest.read_text(encoding="utf-8")) != expected:
-                    raise ValueError(
-                        "Embedding version mismatch; retain index and rebuild in a new directory"
-                    )
+                self._check_manifest(manifest, expected)
+            elif self._read_only:
+                raise ValueError("Immutable embedding manifest missing")
             else:
-                if self._read_only:
-                    raise ValueError("Immutable embedding manifest missing")
-                namespaces = ALL_NAMESPACES | {
-                    path.stem for path in Path(self._uri).glob("*.lance")
-                    if _base_namespace(path.stem) in ALL_NAMESPACES
-                }
-                for namespace in namespaces:
-                    try:
-                        table = db.open_table(namespace)
-                    except Exception:
-                        continue
-                    if table.count_rows():
-                        raise ValueError("Unversioned embedding index; rebuild in a new directory")
-                manifest.write_text(json.dumps(expected), encoding="utf-8")
+                self._adopt_empty_index(db, manifest, expected)
         self._db = db
         return self._db
+
+    @staticmethod
+    def _check_manifest(path: Path, expected: dict[str, Any]) -> None:
+        try:
+            actual = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                "Unreadable embedding manifest; preserve index and rebuild in a new directory"
+            ) from exc
+        if actual != expected:
+            raise ValueError(
+                "Embedding version mismatch; retain index and rebuild in a new directory"
+            )
+
+    def _adopt_empty_index(self, db: Any, manifest: Path, expected: dict[str, Any]) -> None:
+        """Only an empty, fully readable legacy index can adopt a provider identity."""
+        for path in manifest.parent.glob("*.lance"):
+            namespace = path.stem
+            if _base_namespace(namespace) not in ALL_NAMESPACES:
+                continue
+            try:
+                table = db.open_table(namespace)
+                dimension = self._table_vector_dim(table)
+                count = table.count_rows()
+            except Exception as exc:
+                raise ValueError(
+                    "Unreadable legacy index; preserve index and rebuild in a new directory"
+                ) from exc
+            if dimension != self._dimension:
+                raise ValueError(
+                    "Embedding dimension mismatch; preserve index and rebuild in a new directory"
+                )
+            if count:
+                raise ValueError("Unversioned embedding index; rebuild in a new directory")
+            expected_schema = self._schema_for(namespace)
+            if not table.schema.equals(expected_schema):
+                raise ValueError(
+                    "Incompatible index schema; preserve index and rebuild in a new directory"
+                )
+        temporary: Path | None = None
+        try:
+            with NamedTemporaryFile("w", dir=manifest.parent, encoding="utf-8", delete=False) as f:
+                temporary = Path(f.name)
+                json.dump(expected, f)
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                os.link(temporary, manifest)
+            except FileExistsError:
+                self._check_manifest(manifest, expected)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def close(self) -> None:
         """Release the database reference (LanceDB has no explicit close)."""
@@ -322,7 +363,11 @@ class LanceDBStore:
         db = self._ensure_connected()
         try:
             table = db.open_table(namespace)
-        except Exception:
+        except Exception as exc:
+            if (Path(self._uri) / f"{namespace}.lance").exists():
+                raise ValueError(
+                    "Unreadable namespace; preserve index and rebuild in a new directory"
+                ) from exc
             if self._read_only:
                 raise ValueError("Immutable dense namespace missing") from None
             return db.create_table(namespace, schema=schema, mode="create")
@@ -347,6 +392,9 @@ class LanceDBStore:
         Raises:
             ValueError: If *namespace* is not a recognised name.
         """
+        return self._open_or_create(namespace, self._schema_for(namespace))
+
+    def _schema_for(self, namespace: str) -> pa.Schema:
         schemas = {
             NAMESPACE_SCHEMA_METADATA: _make_schema_metadata_schema,
             NAMESPACE_METRICS: _make_metrics_schema,
@@ -356,7 +404,7 @@ class LanceDBStore:
         schema_factory = schemas.get(_base_namespace(namespace))
         if schema_factory is None:
             raise ValueError(f"Unknown namespace '{namespace}'. Expected one of: {ALL_NAMESPACES}")
-        return self._open_or_create(namespace, schema_factory(self._dimension))
+        return schema_factory(self._dimension)
 
     # ── CRUD operations ────────────────────────────────────────────────
 
@@ -475,12 +523,18 @@ class LanceDBStore:
         records: list[dict[str, Any]],
     ) -> None:
         """Compensate a database replacement, preserving original vectors and timestamps."""
-        if self._read_only:
-            raise ValueError("Immutable dense store cannot restore")
         if any(record.get("db_id") != db_id for record in records):
             raise ValueError("Recovery records must belong to the specified database")
+        self.restore_records(namespace, f"db_id = {literal(db_id)}", records)
+
+    def restore_records(
+        self, namespace: str, predicate: str, records: list[dict[str, Any]],
+    ) -> None:
+        """Restore raw rows after a failed mutation without reusing the failed writer."""
+        if self._read_only:
+            raise ValueError("Immutable dense store cannot restore")
         table = self.ensure_namespace(namespace)
-        table.delete(f"db_id = {literal(db_id)}")
+        table.delete(predicate)
         if records:
             table.add(records)
 

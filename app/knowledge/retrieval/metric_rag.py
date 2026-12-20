@@ -13,7 +13,6 @@ Usage::
     from app.knowledge.retrieval.embedding import MockEmbeddingProvider, EmbeddingGenerator
     from app.knowledge.retrieval.lancedb_store import LanceDBStore
     from app.knowledge.retrieval.bm25_index import BM25Index
-from app.knowledge.retrieval.filters import literal
 
     rag = MetricRAG(
         lancedb_store=LanceDBStore(dimension=256),
@@ -35,13 +34,14 @@ from app.knowledge.retrieval.filters import literal
 
 from __future__ import annotations
 
-import contextlib
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.knowledge.retrieval.bm25_index import BM25Index
 from app.knowledge.retrieval.embedding import EmbeddingGenerator, MockEmbeddingProvider
 from app.knowledge.retrieval.filters import literal
+from app.knowledge.retrieval.hybrid_search import search_index
+from app.knowledge.retrieval.index_sync import replace_records
 from app.knowledge.retrieval.lancedb_store import (
     NAMESPACE_METRICS,
     LanceDBStore,
@@ -108,6 +108,10 @@ _INDEXED_META_KEYS: tuple[str, ...] = (
     "aggregation",
     "time_grain",
     "embedding_text",
+    "aliases",
+    "dimensions",
+    "precision",
+    "sql_template",
 )
 
 
@@ -124,8 +128,8 @@ def _extract_index_meta(doc: Any) -> dict[str, Any]:
 def _row_to_metric_result(row: dict[str, Any]) -> MetricSearchResult:
     """Convert a fused result dict (from LanceDB or BM25) to MetricSearchResult."""
     # Parse JSON-serialised list fields
-    aliases = _parse_json_list(row.get("aliases_json", "[]"))
-    dimensions = _parse_json_list(row.get("dimensions_json", "[]"))
+    aliases = _parse_json_list(row.get("aliases_json", row.get("aliases", [])))
+    dimensions = _parse_json_list(row.get("dimensions_json", row.get("dimensions", [])))
 
     return MetricSearchResult(
         doc_id=str(row.get("doc_id", "")),
@@ -229,6 +233,8 @@ class MetricRAG:
         self,
         docs: list[Any],
         language: str = "auto",
+        *,
+        replace_id: str | None = None,
     ) -> int:
         """Index a batch of :class:`~app.models.rag_metric.MetricDocument` objects.
 
@@ -255,19 +261,14 @@ class MetricRAG:
         ):
             raise ValueError("Embedding batch count/dimension mismatch; existing index preserved")
 
-        # 2. Delete existing LanceDB records with same doc_ids, then insert
-        doc_ids_str = ", ".join(literal(d.doc_id) for d in docs)
-        # table may be empty or filter syntax may fail — non-critical
-        with contextlib.suppress(Exception):
-            self._lancedb.delete(namespace, f"doc_id IN ({doc_ids_str})")
-
+        owners = {doc.doc_id for doc in docs}
+        if replace_id is not None:
+            owners.add(replace_id)
         lancedb_records = [
             metric_doc_to_record(doc, vec)
             for doc, vec in zip(docs, emb_result.vectors, strict=False)
         ]
-        self._lancedb.insert(namespace, lancedb_records)
 
-        # 3. Insert into BM25 (keyword)
         bm25_docs: list[dict[str, Any]] = []
         for doc in docs:
             bm25_docs.append(
@@ -277,9 +278,28 @@ class MetricRAG:
                     "metadata": _extract_index_meta(doc),
                 }
             )
-        self._bm25.index(namespace, bm25_docs, language=language)
+        replace_records(
+            self._lancedb, self._bm25, namespace, owners, lancedb_records, bm25_docs, language,
+        )
 
         return len(docs)
+
+    def delete_metric(self, doc_id: str) -> None:
+        """Delete the actual primary key from both stores."""
+        replace_records(
+            self._lancedb, self._bm25, tenant_namespace(self.NAMESPACE), {doc_id}, [], [],
+        )
+
+    def delete_domain_metrics(self, domain: str, *, keep: set[str] | None = None) -> None:
+        """Prune obsolete catalog entries, preserving manually indexed metrics."""
+        namespace = tenant_namespace(self.NAMESPACE)
+        table = self._lancedb.ensure_namespace(namespace)
+        keys = self._bm25.domain_ids(namespace, domain)
+        rows = table.search().where(f"domain = {literal(domain)}").select(["doc_id"]).limit(None)
+        keys.update(row["doc_id"] for row in rows.to_list())
+        prefixes = (f"glossary.{domain}.", f"rule.{domain}.")
+        removed = {key for key in keys if key.startswith(prefixes)} - (keep or set())
+        replace_records(self._lancedb, self._bm25, namespace, removed, [], [])
 
     async def index_metric(self, doc: Any, language: str = "auto") -> int:
         """Index a single :class:`~app.models.rag_metric.MetricDocument`.
@@ -314,54 +334,13 @@ class MetricRAG:
         Returns:
             List of :class:`MetricSearchResult`, sorted by RRF score (best first).
         """
-        fusion = self._rrf  # Keep one configuration across embedding awaits.
-        namespace = tenant_namespace(self.NAMESPACE)
-        # 1. Generate query embedding
-        query_vec = await self._embedding.embed_search_query(query)
-
-        # 2. Dense search (LanceDB)
-        filter_expr = f"domain = {literal(domain)}" if domain else None
-        dense_raw = self._lancedb.search(
-            namespace,
-            query_vec,
-            top_k=max(top_k * 2, 20),  # oversample for better fusion
-            filter_expr=filter_expr,
-        ) if query_vec is not None else []
-        # Normalise LanceDB distance → pseudo-score (lower distance = better)
-        dense_results: list[dict[str, Any]] = []
-        for row in dense_raw:
-            dist = row.get("_distance", 1.0)
-            dense_results.append(
-                {
-                    **row,
-                    "score": 1.0 / (1.0 + dist),
-                }
-            )
-
-        # 3. Sparse search (BM25)
-        sparse_raw = self._bm25.search(
-            namespace,
-            query,
-            top_k=max(top_k * 2, 20),
-            language=language,
-            metadata_filter={"domain": domain} if domain else {},
+        fused = await search_index(
+            tenant_namespace(self.NAMESPACE), query, self._lancedb, self._bm25,
+            self._embedding, self._rrf, top_k=top_k, language=language,
+            domain=domain,
         )
-        # Unpack BM25 metadata → top-level fields so RRF merge works correctly
-        sparse_results: list[dict[str, Any]] = []
-        for row in sparse_raw:
-            unpacked: dict[str, Any] = dict(row)
-            meta = unpacked.pop("metadata", {})
-            if isinstance(meta, dict):
-                unpacked.update(meta)
-            sparse_results.append(unpacked)
-
-        # 4. RRF fusion
-        fused = fusion.fuse(dense_results, sparse_results, top_k=top_k)
-
-        # 5. Convert to MetricSearchResult
         results = [_row_to_metric_result(r) for r in fused]
 
-        # 6. Post-filter by domain if requested (BM25 has no server-side filter)
         if domain:
             results = [r for r in results if r.domain == domain]
 

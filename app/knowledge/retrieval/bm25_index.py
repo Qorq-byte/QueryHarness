@@ -23,6 +23,7 @@ import contextlib
 import json
 import re
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -385,6 +386,9 @@ class BM25Tokenizer:
 # ── BM25Index ──────────────────────────────────────────────────────────
 
 
+_PARENT_ID = "coalesce(nullif(json_extract(metadata_json, '$.parent_doc_id'), ''), doc_id)"
+
+
 class BM25Index:
     """BM25 sparse retrieval index backed by SQLite FTS5.
 
@@ -512,10 +516,18 @@ class BM25Index:
         if not docs:
             return 0
 
+        with self.replace_rows(namespace, {d["doc_id"] for d in docs}, docs, language):
+            return len(docs)
+
+    @contextlib.contextmanager
+    def replace_rows(
+        self, namespace: str, owners: set[str], docs: list[dict[str, Any]],
+        language: str = "auto", *, by_parent: bool = False,
+    ) -> Iterator[None]:
+        """Stage sparse replacements. Roll back if its paired dense write fails."""
         self.ensure_namespace(namespace)
         conn = self._ensure_connected()
         table = self._table_name(namespace)
-
         rows: list[tuple[str, str, str]] = []
         for doc in docs:
             doc_id = doc["doc_id"]
@@ -524,15 +536,60 @@ class BM25Index:
             tokenized = BM25Tokenizer.tokenize_for_index(raw_text, language)
             rows.append((doc_id, tokenized, json.dumps(metadata, ensure_ascii=False)))
 
-        # Delete existing rows with same doc_ids, then insert (avoids rowid conflicts)
-        doc_ids = [(doc["doc_id"],) for doc in docs]
-        conn.executemany(f"DELETE FROM {table} WHERE doc_id = ?", doc_ids)
-        conn.executemany(
-            f"INSERT INTO {table}(doc_id, text, metadata_json) VALUES (?, ?, ?)",
-            rows,
+        key = _PARENT_ID if by_parent else "doc_id"
+        marks = ", ".join("?" for _ in owners)
+        with conn:
+            conn.execute(f"DELETE FROM {table} WHERE {key} IN ({marks})", tuple(owners))
+            if by_parent and rows:
+                ids = [row[0] for row in rows]
+                matches = ", ".join("?" for _ in ids)
+                if conn.execute(
+                    f"SELECT 1 FROM {table} WHERE doc_id IN ({matches}) LIMIT 1", ids,
+                ).fetchone():
+                    raise ValueError("Chunk identifier belongs to another document")
+            conn.executemany(
+                f"INSERT INTO {table}(doc_id, text, metadata_json) VALUES (?, ?, ?)", rows,
+            )
+            yield
+
+    def domain_ids(self, namespace: str, domain: str) -> set[str]:
+        """Return sparse keys in one domain, including orphaned rows."""
+        self.ensure_namespace(namespace)
+        table = self._table_name(namespace)
+        rows = self._ensure_connected().execute(
+            f"SELECT doc_id FROM {table} WHERE json_extract(metadata_json, '$.domain') = ?",
+            (domain,),
         )
-        conn.commit()
-        return len(rows)
+        return {row[0] for row in rows}
+
+    def list_documents(
+        self, namespace: str, *, limit: int, offset: int = 0,
+        domain: str | None = None, title: str | None = None, doc_id: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Page parent metadata only. Group conflicting legacy records separately."""
+        self.ensure_namespace(namespace)
+        conn = self._ensure_connected()
+        table = self._table_name(namespace)
+        sql = (
+            f"SELECT {_PARENT_ID} AS parent, "
+            "coalesce(json_extract(metadata_json, '$.domain'), '') AS domain, "
+            "json_extract(metadata_json, '$.title') AS title, "
+            "json_extract(metadata_json, '$.content_type') AS content_type, "
+            "json_extract(metadata_json, '$.source') AS source, "
+            f"count(*) AS chunks_indexed FROM {table} GROUP BY 1, 2, 3, 4, 5"
+        )
+        filters = {"domain": domain, "title": title, "parent": doc_id}
+        values = {name: value for name, value in filters.items() if value is not None}
+        suffix = f" FROM ({sql})"
+        if values:
+            suffix += " WHERE " + " AND ".join(f"{key} = ?" for key in values)
+        total = conn.execute("SELECT count(*)" + suffix, tuple(values.values())).fetchone()[0]
+        rows = conn.execute(
+            "SELECT parent AS doc_id, domain, title, content_type, source, chunks_indexed"
+            + suffix + " ORDER BY title, parent LIMIT ? OFFSET ?",
+            (*values.values(), limit, offset),
+        )
+        return [dict(row) for row in rows], total
 
     def search(
         self,
@@ -570,7 +627,10 @@ class BM25Index:
         for key, value in (metadata_filter or {}).items():
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
                 raise ValueError("Invalid metadata filter key")
-            predicates.append("json_extract(metadata_json, ?) = ?")
+            if key == "domain" and value == "":
+                predicates.append("coalesce(json_extract(metadata_json, ?), '') = ?")
+            else:
+                predicates.append("json_extract(metadata_json, ?) = ?")
             params.extend([f"$.{key}", value])
         extra = " AND " + " AND ".join(predicates) if predicates else ""
         params.append(max(0, top_k))
