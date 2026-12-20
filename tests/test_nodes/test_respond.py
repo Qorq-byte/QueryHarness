@@ -345,3 +345,18 @@ class TestOutputContract:
         assert "response" in merged
         assert "Alice" in merged["response"]
         assert "Bob" not in merged["response"]
+
+
+@pytest.mark.parametrize("reason", ["length", "tool_calls", "content_filter"])
+async def test_incomplete_completion_uses_the_template(reason):
+    class TruncatedRouter(FakeRouter):
+        async def complete(self, messages, model=None, **kwargs):
+            return {"choices": [{
+                "finish_reason": reason,
+                "message": {"content": "truncated provider content"},
+            }]}
+
+    output = await RespondNode(router=TruncatedRouter()).execute(_input({"sql": "SELECT 1"}))
+    assert output.metadata["used_llm"] is False
+    assert output.context["response_source"] == "template"
+    assert "truncated provider content" not in output.context["response"]

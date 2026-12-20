@@ -30,6 +30,7 @@ Usage::
 
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -333,7 +334,9 @@ class PlanSelector:
             return None
 
         try:
-            matches = self._history_store.find_similar(query_text, domain=domain, limit=5)
+            matches = await asyncio.to_thread(
+                self._history_store.find_similar, query_text, domain=domain, limit=5,
+            )
         except Exception:
             return None
         if not matches:

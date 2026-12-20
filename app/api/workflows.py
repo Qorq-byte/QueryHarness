@@ -19,12 +19,21 @@ router = APIRouter()
 
 def _load_plan_catalog() -> list[dict[str, Any]]:
     from app.harness.plan_loader import PlanLoader
-    from app.workflow.plan_runtime import plan_blocker
+    from app.workflow.plan_runtime import plan_blocker, validate_executable_plan
 
     loader = PlanLoader(str(Path(__file__).resolve().parents[1] / "workflow/plans"))
     plans = []
     for plan_id in loader.list_available():
-        plan = loader.load(plan_id)
+        try:
+            plan = loader.load(plan_id)
+            validate_executable_plan(plan)
+        except (ValueError, OSError):
+            plans.append({
+                "id": plan_id, "name": plan_id, "description": "",
+                "node_count": 0, "nodes": [], "category": "template",
+                "query_executable": False, "blocker": "Invalid workflow template",
+            })
+            continue
         blocker = plan_blocker(plan_id)
         plans.append(
             {
@@ -99,7 +108,7 @@ async def list_workflows() -> dict[str, Any]:
 
     plans = []
     for item in _WORKFLOW_PLANS:
-        if item["id"] in {"metric_query", "candidate_review"}:
+        if item["node_count"] and item["id"] in {"metric_query", "candidate_review"}:
             blocker = plan_blocker(item["id"])
             item = {**item, "query_executable": not blocker, "blocker": blocker,
                     "category": "template" if blocker else "active"}
@@ -201,7 +210,13 @@ async def simulate_routing(body: dict[str, Any]) -> dict[str, Any]:
 
     nl_text = body.get("nl_text", "")
     domain = body.get("domain", "default")
-    decision = await select_plan(nl_text, "" if domain in {"", "default"} else domain)
+    if (
+        not isinstance(nl_text, str) or not 1 <= len(nl_text) <= 10000
+        or not isinstance(domain, str)
+    ):
+        raise HTTPException(status_code=422, detail="Invalid workflow simulation input")
+    domain = domain or "default"
+    decision = await select_plan(nl_text, domain)
     executable, blocker = plan_catalog_state(decision.plan_id)
     plan = next(
         (item for item in _load_plan_catalog() if item["id"] == decision.plan_id),

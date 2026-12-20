@@ -11,7 +11,9 @@ output shape, so they stay explicit ``plan_id`` choices.
 
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -69,33 +71,35 @@ class _SelectionRuntime:
     """Lazily built loader/selector/history trio shared by every request."""
 
     def __init__(self) -> None:
-        self.loader: PlanLoader | None = None
+        self._lock = threading.RLock()
+        self.loader = PlanLoader(str(_PLANS_DIR))
         self.history: PlanHistoryStore | None = None
         self.selector: PlanSelector | None = None
 
     def get(self) -> PlanSelector:
-        if self.selector is None:
-            self.loader = PlanLoader(str(_PLANS_DIR))
-            self.history = PlanHistoryStore(_history_path())
-            self.selector = PlanSelector(
-                plan_loader=self.loader, history_store=self.history
-            )
-        return self.selector
+        with self._lock:
+            if self.selector is None:
+                self.selector = PlanSelector(
+                    plan_loader=self.loader, history_store=self.get_history()
+                )
+            return self.selector
 
     def get_loader(self) -> PlanLoader:
-        self.get()
-        assert self.loader is not None
         return self.loader
 
     def get_history(self) -> PlanHistoryStore:
-        self.get()
-        assert self.history is not None
-        return self.history
+        with self._lock:
+            if self.history is None:
+                self.history = PlanHistoryStore(_history_path())
+            return self.history
 
     def reset(self) -> None:
-        self.loader = None
-        self.history = None
-        self.selector = None
+        with self._lock:
+            if self.history is not None:
+                self.history.close()
+            self.loader = PlanLoader(str(_PLANS_DIR))
+            self.history = None
+            self.selector = None
 
 
 _RUNTIME = _SelectionRuntime()
@@ -141,8 +145,8 @@ async def select_plan(nl_text: str, domain: str = "") -> PlanDecision:
     A selector verdict outside that set is preserved in ``alternatives`` and
     explained in ``reason`` instead of being silently dropped.
     """
-    selector = _RUNTIME.get()
-    result = await selector.select(nl_text, domain or None)
+    selector = await asyncio.to_thread(_RUNTIME.get)
+    result = await selector.select(nl_text, domain or "default")
 
     candidates = selectable_plans()
     mapped = _SELECTOR_TO_API.get(result.plan_id)
@@ -178,7 +182,7 @@ def record_decision(
     """Record a resolved plan for future L2 lookups; never raises."""
     try:
         history = _RUNTIME.get_history()
-        history.record(nl_text, plan_id, domain=domain or None, success=success)
+        history.record(nl_text, plan_id, domain=domain or "default", success=success)
     except Exception:
         return
     try:

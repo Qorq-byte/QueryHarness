@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.llm.completion import check_completion, response_field
 from app.llm.protocols import CompletionRouter
 from app.nodes.agentic import AgenticNode
 from app.nodes.base import NodeInput, NodeOutput
@@ -47,6 +48,7 @@ class RespondNode(AgenticNode):
         ``context["response"]`` — the response text.
     """
 
+    required_tools = ("call_llm",)
     name = "respond"
     description = "Assemble SQL, execution results, and validation into a user-facing reply"
 
@@ -100,7 +102,9 @@ class RespondNode(AgenticNode):
                 "has_sql": sql is not None,
                 "has_result": execution is not None,
             },
-            context={"response": response},
+            context={
+                "response": response, "response_source": "model" if used_llm else "template",
+            },
         )
 
     # ------------------------------------------------------------------
@@ -159,8 +163,10 @@ class RespondNode(AgenticNode):
                 ],
                 model=model,
             )
-            content = result["choices"][0]["message"]["content"]
-            text = (content or "").strip()
+            choice = response_field(result, "choices")[0]
+            check_completion(choice)
+            content = response_field(response_field(choice, "message"), "content")
+            text = content.strip() if isinstance(content, str) else ""
             return text or None
         except Exception:
             return None

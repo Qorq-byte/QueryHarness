@@ -66,6 +66,20 @@ class FormatSQLNode(BaseNode):
     # ── Main execute ─────────────────────────────────────────────────
 
     async def execute(self, input: NodeInput) -> NodeOutput:
+        search = input.context.get("hybrid_search_results")
+        if search is not None and not input.context.get("sql"):
+            # The explore plan formats retrieval results. Its input is a question.
+            response = (
+                f"匹配到 {len(search.schema_results)} 项表结构、"
+                f"{len(search.metric_results)} 项指标、{len(search.document_results)} 项文档片段。"
+            )
+            if search.errors:
+                response += "部分检索失败，结果可能不完整。"
+            return NodeOutput(
+                result={"response": response},
+                context={"response": response, "response_source": "search"},
+                metadata={"status": "success"},
+            )
         sql = (input.context.get("sql") or input.query_text or "").strip()
         if not sql:
             return NodeOutput(
