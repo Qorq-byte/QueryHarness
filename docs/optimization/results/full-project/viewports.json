@@ -1,0 +1,842 @@
+[
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "query",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "workbench",
+    "ms": 34,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "metrics",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "connect",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "schema",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "domain",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "documents",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "workflow",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "mcp",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "learning",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "panel": "user",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "query",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "workbench",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "metrics",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "connect",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "schema",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "domain",
+    "ms": 20,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "documents",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "workflow",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "mcp",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "learning",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "query",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "workbench",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "metrics",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "connect",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "schema",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "domain",
+    "ms": 24,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "documents",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "workflow",
+    "ms": 16,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "mcp",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "learning",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "query",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "workbench",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "metrics",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "connect",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "schema",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "domain",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "documents",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "workflow",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "mcp",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "learning",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "query",
+    "ms": 16,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "workbench",
+    "ms": 20,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "metrics",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "connect",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "schema",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "domain",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "documents",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "workflow",
+    "ms": 16,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "mcp",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "learning",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "query",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "workbench",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "metrics",
+    "ms": 20,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "connect",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "schema",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "domain",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "documents",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "workflow",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "mcp",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "learning",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "query",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "workbench",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 7
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "metrics",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 1
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "connect",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "schema",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 4
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "domain",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 18
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "documents",
+    "ms": 19,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "workflow",
+    "ms": 20,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 10
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "mcp",
+    "ms": 18,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 14
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "learning",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 6
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "settings",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 17
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "panel": "user",
+    "ms": 17,
+    "overflow": 0,
+    "unlabeled": [],
+    "unnamed": 0,
+    "buttons": 5
+  }
+]

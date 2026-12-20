@@ -1,0 +1,331 @@
+﻿文件,行,检索词,行内次序,所属符号,Python pass 语句,定性,实际作用和剩余风险
+app/agents/collaboration.py,113,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/agents/collaboration.py,446,stub,1,_skip_result,否,历史说明,解释旧实现或拒绝伪造工具成功的注释
+app/agents/sql_generator.py,8,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/agents/sql_generator.py,113,pass,1,SQLGenerationAgent.retry_with_correction,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/agents/sql_validator.py,34,pass,1,ValidationAgent,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/agents/tool_executor.py,189,stub,1,ToolExecutionAgent._call_mcp_tool,否,历史说明,解释旧实现或拒绝伪造工具成功的注释
+app/api/learning.py,90,pass,1,record_query,是,可选学习降级,自动查询采样失败不阻断主查询，反馈样本可缺失
+app/api/learning.py,122,pass,1,_sync_with_feedback_store,是,可选学习降级,同步近期反馈平均分出错时保留内存快照。按日评分另从 SQLite 聚合
+app/api/learning.py,305,pass,1,query_pairs,是,读取降级,远程查询对读取失败且没有进程记录时返回空列表，无法据此确认无历史数据
+app/api/learning.py,348,pass,1,rule_candidates,是,读取降级,规则候选二次查询失败后使用内存副本，核对审批持久状态
+app/api/learning.py,611,pass,1,clear_rag_index,是,维护风险,索引清空后版本缓存失效失败不阻断响应，需复核刷新结果
+app/api/schema.py,101,notimplementederror,1,test_connection,否,能力错误映射,将未实现连接或 Schema 内省转为 HTTP 501
+app/api/schema.py,148,notimplementederror,1,connect_database,否,能力错误映射,将未实现连接或 Schema 内省转为 HTTP 501
+app/api/schema.py,163,notimplementederror,1,_snapshot,否,能力错误映射,将未实现连接或 Schema 内省转为 HTTP 501
+app/api/schema.py,254,notimplementederror,1,refresh_schema,否,能力错误映射,将未实现连接或 Schema 内省转为 HTTP 501
+app/api/schema.py,380,pass,1,disconnect_database,是,清理降级,断开连接后清理索引失败，响应中的清理标志和警告供重试
+app/api/schema.py,496,pass,1,_schedule_background_schema_indexing,是,维护风险,后台 Schema 任务调度异常不阻断连接，需检查索引并手动刷新
+app/api/settings.py,734,mock,1,get_available_models,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/api/subagents.py,115,notimplementederror,1,query_subagent,否,能力错误映射,子 Agent 缺能力或未绑定返回 HTTP 409
+app/config/settings.py,39,mock,1,Settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/config/settings.py,63,mock,1,Settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/core/language_detector.py,5,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/core/prompt_builder.py,21,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/core/prompt_builder.py,426,pass,1,PromptBuilder.build,是,正常分支,无 Schema 且有诊断时继续选择 L4 修正模板
+app/core/prompt_builder.py,758,pass,1,PromptBuilder._render_rules,是,容错风险,规则正则无效时仍将规则写入提示，可能扩大影响范围
+app/core/schema_validation.py,31,pass,1,qualify_schema_references,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/core/sqr_builder.py,167,pass,1,SQRBuilder.build,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/core/time_parser.py,62,mock,1,_response_content,否,格式兼容,响应解析兼容字典或模拟形状，未制造执行结果
+app/db/connections.py,160,notimplementederror,1,ConnectionFactory._connect,否,能力缺口,BigQuery、Redshift、Databricks 仅有方言，缺真实连接或内省
+app/db/dialect_adapter.py,359,pass,1,DialectAdapter.validate_translation,是,缺依赖风险,旧翻译检查在缺 SQLGlot 时保留初始 valid，生产应按锁文件安装
+app/db/query_targets.py,46,notimplementederror,1,resolve_query_targets,否,能力错误映射,无法提取的目标跳过并追加警告
+app/db/schema_extractor.py,6,notimplementederror,1,模块顶层,否,能力说明,文档说明未接入驱动的内省限制
+app/db/schema_extractor.py,145,notimplementederror,1,SchemaExtractor._extract_unlocked,否,能力缺口,BigQuery、Redshift、Databricks 仅有方言，缺真实连接或内省
+app/db/schema_extractor.py,157,pass,1,SchemaExtractor._extract_unlocked,是,隐私标注降级,识别异常时仍出 Schema，不应把未标注等同于无敏感列
+app/db/schema_extractor.py,270,pass,1,SchemaExtractor._extract_sqlite,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/db/snowflake_source.py,243,pass,1,SnowflakeConnection._cancel_abandoned_submission,是,尽力清理,废弃请求取消失败后仍关闭游标，取消未确认时连接应退役，实库另验
+app/db/trino_source.py,157,pass,1,TrinoConnection._request,是,正常分支,取消请求仅需进入并退出 HTTP 流上下文，无需响应体
+app/evaluation/capacity_review.py,64,pass,1,review_capacity,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/evaluation/embedding_runtime.py,273,pass,1,_write_failure,是,评估恢复,失败归档读取异常仍保留上层失败，可能缺失计量
+app/evaluation/embedding_runtime.py,289,pass,1,_write_failure,是,评估恢复,失败状态回写失败不能覆盖原始故障，需复核磁盘
+app/evaluation/embedding_runtime.py,310,mock,1,supervise,否,评估控制,离线向量、模拟计量或评估说明，不能代表外部模型质量
+app/evaluation/embedding_runtime.py,338,pass,1,supervise,是,评估恢复,失败报告损坏时继续走监督失败分支
+app/evaluation/scale_probe.py,4,mock,1,模块顶层,否,评估控制,离线向量、模拟计量或评估说明，不能代表外部模型质量
+app/evaluation/usage_costs.py,17,mock,1,模块顶层,否,评估控制,离线向量、模拟计量或评估说明，不能代表外部模型质量
+app/harness/compaction.py,16,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/harness/mysql_coordination.py,119,pass,1,MySQLCoordinator._watch_ownership,是,正常分支,等待停止信号超时后继续检查租约所有权
+app/knowledge/metricflow_layer.py,491,pass,1,MetricFlowEngine.validate_metric_sql,是,旧接口限制,缺 SQLGlot 时跳过附加语法检查，独立于指标目录主路径
+app/knowledge/metricflow_layer.py,536,stub,1,MetricFlowEngine.suggest_dimensions,否,历史说明,解释旧实现或拒绝伪造工具成功的注释
+app/knowledge/metricflow_layer.py,622,pass,1,MetricFlowEngine._translate_dialect,是,旧接口降级,翻译器出错时再试 SQLGlot
+app/knowledge/metricflow_layer.py,630,pass,1,MetricFlowEngine._translate_dialect,是,旧接口限制,两种翻译都失败后返回原语句，目标方言须另验
+app/knowledge/retrieval/document_store.py,290,pass,1,_parse_json_list,是,兼容旧记录,损坏或非列表元数据按空列表读取，标签可能缺失
+app/knowledge/retrieval/embedding.py,11,mock,1,模块顶层,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,40,mock,1,模块顶层,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,380,mock,1,模块顶层,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,384,mock,1,MockEmbeddingProvider,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,399,mock,1,MockEmbeddingProvider.model_name,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,510,mock,1,create_embedding_provider,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/embedding.py,531,mock,1,create_embedding_provider,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/lancedb_store.py,359,mock,1,LanceDBStore._open_or_create,否,模拟向量,确定性向量、实现说明或旧索引兼容上下文，非真实模型效果
+app/knowledge/retrieval/lancedb_store.py,561,pass,1,LanceDBStore.list_namespaces,是,枚举降级,不可打开的命名空间跳过，目录不等于存储健康证明
+app/knowledge/retrieval/metric_rag.py,167,pass,1,_parse_json_list,是,兼容旧记录,与文档元数据同一回退逻辑，有重复实现
+app/knowledge/rule_engine.py,336,placeholder,1,RuleEngine.apply_sql_template,否,模板语法,规则中参数替换的说明，不可据此跳过 SQL 只读检查
+app/knowledge/rule_engine.py,340,placeholder,1,RuleEngine.apply_sql_template,否,模板语法,规则中参数替换的说明，不可据此跳过 SQL 只读检查
+app/knowledge/schema_name_index.py,71,pass,1,SchemaNameIndex,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/learning/pattern_analyzer.py,286,pass,1,PatternAnalyzer.cluster_edits,是,时间过滤风险,旧时间戳不可解析时继续分析，90 天筛选对坏记录不可靠
+app/learning/query_pair_store.py,173,pass,1,QueryPairStore.store,是,可选向量降级,向量失败仍可存问题与 SQL，不能认为该条可语义检索
+app/llm/__init__.py,10,mock,1,模块顶层,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,16,mock,1,模块顶层,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,82,mock,1,_mock_forced,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,117,mock,1,build_router,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,122,mock,1,build_router,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,159,mock,1,build_router,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,161,mock,1,build_router,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,175,mock,1,build_router,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,240,mock,1,build_router_from_settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,248,mock,1,build_router_from_settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,288,mock,1,build_router_from_settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,306,mock,1,build_router_from_settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/factory.py,307,mock,1,build_router_from_settings,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,14,mock,1,模块顶层,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,415,mock,1,LiteLLMRouter.complete_stream_events,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,483,mock,1,LiteLLMRouter._route_with_fallback,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,486,dummy,1,LiteLLMRouter._route_with_fallback,否,模拟适配,仅在 mock 路由构造临时提供商，不用于在线传输
+app/llm/router.py,486,mock,1,LiteLLMRouter._route_with_fallback,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,487,dummy,1,LiteLLMRouter._route_with_fallback,否,模拟适配,仅在 mock 路由构造临时提供商，不用于在线传输
+app/llm/router.py,491,mock,1,LiteLLMRouter._route_with_fallback,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,803,mock,1,LiteLLMRouter._call_provider,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,1072,mock,1,LiteLLMRouter._mock_call,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,1074,mock,1,LiteLLMRouter._mock_call,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/llm/router.py,1082,mock,1,LiteLLMRouter._mock_call,否,离线路由与配置,模拟模式、工厂选择、设置状态或返回体构造，需显式检查模式
+app/nodes/_template.py,8,todo,1,模块顶层,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/_template.py,24,todo,1,MyCustomNode,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/_template.py,30,todo,1,MyCustomNode,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/_template.py,31,todo,1,MyCustomNode,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/_template.py,42,todo,1,MyCustomNode.execute,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/_template.py,49,todo,1,MyCustomNode.execute,否,扩展模板,仅用于复制创建节点，不在生产计划中
+app/nodes/dialect_translate.py,280,pass,1,_auto_detect_dialect,是,自动识别降级,方言识别失败后走默认规则，结果仍须目标引擎验证
+app/nodes/execute_sql.py,4,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/execute_sql.py,172,pass,1,SQLReadExecutor._execute_locked,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/execute_sql.py,614,pass,1,SQLReadExecutor._static_plan_analysis,是,诊断规则,右侧函数不按列函数判不可用索引，不跳过执行安全检查
+app/nodes/explain_plan.py,306,mock,1,_extract_response_text,否,格式兼容,响应解析兼容字典或模拟形状，未制造执行结果
+app/nodes/hybrid_search.py,268,pass,1,HybridSearchNode.execute,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/reflection.py,11,pass,1,模块顶层,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/reflection.py,58,pass,1,ReflectionOutput,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/respond.py,308,pass,1,_report_passed,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/schema_linking.py,67,todo,1,模块顶层,否,检索词,任务表的英文近义词
+app/nodes/schema_linking.py,293,pass,1,SchemaLinkingNode.execute,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/schema_linking.py,384,pass,1,SchemaLinkingNode.execute,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/nodes/schema_linking.py,511,pass,1,_tokenize_zh,是,可选分词降级,缺 jieba 时按分隔符切分，词边界质量可能下降
+app/rag/engine.py,183,mock,1,initialize_rag_engine,否,过时注释,注释称默认 mock，Settings 的默认嵌入提供商实际为 ollama
+app/subagent/instance.py,199,pass,1,SubagentInstance._register_agents,是,兼容分支,指标能力由公共指标计划执行，旧 Agent 注册无需再加代理
+app/subagent/manager.py,71,pass,1,SubagentManager.unregister,是,释放风险,同步注销且无事件循环时不能安排 deactivate，生命周期另需关闭
+app/subagent/manager.py,159,pass,1,SubagentManager.load_configs,是,配置风险,跳过解析异常的实例配置，运维应核对实际注册名单
+app/subagent/workflow.py,42,notimplementederror,1,scoped_query,否,能力门禁,没有 nl_query 且未发起指标请求时拒绝，不猜测其他能力
+app/workflow/contracts.py,90,pass,1,classify_query_failure,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/workflow/plan_selector.py,146,mock,1,_extract_response_text,否,格式兼容,响应解析兼容字典或模拟形状，未制造执行结果
+app/workflow/plan_selector.py,558,pass,1,PlanSelector._available_plans,是,选择降级,模板枚举失败回退默认计划，请求入口仍需真实计划文件
+app/workflow/plans/reflection.yml,7,pass,1,文本或模板,否,非语句文字,注释、文档、错误说明、阶段名或通过判据
+app/workflow/query_service.py,376,mock,1,_run_query,否,用户警告,请求结果提示模型或向量为模拟来源
+app/workflow/query_service.py,382,mock,1,_run_query,否,用户警告,请求结果提示模型或向量为模拟来源
+app/workflow/query_service.py,382,placeholder,1,_run_query,否,用户警告,说明模型输出来自测试占位响应
+frontend_design/_check_database_capabilities.js,61,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_harness_policy.js,94,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_jsx.js,5,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_jsx.js,17,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_llm_configuration.js,5,mock,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_llm_configuration.js,8,mock,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_llm_configuration.js,9,mock,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_llm_configuration.js,9,placeholder,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_llm_configuration.js,78,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_rag_configuration.js,109,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_rag_maintenance.js,21,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_rag_maintenance.js,211,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_schema_refresh.js,52,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/_check_workspace.mjs,126,pass,1,文本或模板,否,前端契约检查,断言模型警告、提示文案或检查执行结果
+frontend_design/ai_chat.txt,145,placeholder,1,文本或模板,否,设计样本,历史设计素材，未列入生产入口
+frontend_design/ai_chat.txt,151,placeholder,1,文本或模板,否,设计样本,历史设计素材，未列入生产入口
+frontend_design/ai_chat.txt,236,placeholder,1,文本或模板,否,设计样本,历史设计素材，未列入生产入口
+frontend_design/ai_chat.txt,360,placeholder,1,文本或模板,否,设计样本,历史设计素材，未列入生产入口
+frontend_design/form.html,181,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/sidebar.txt,317,dummy,1,文本或模板,否,设计样本,历史设计素材，未列入生产入口
+frontend_design/workspace/Chat.jsx,210,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Connections.jsx,102,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Connections.jsx,110,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/connections.mjs,48,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace/Documents.jsx,83,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Documents.jsx,145,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Domains.jsx,128,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Domains.jsx,148,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Domains.jsx,156,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Domains.jsx,156,placeholder,2,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/History.jsx,41,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace/Mcp.jsx,122,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Metrics.jsx,62,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Operations.jsx,67,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Operations.jsx,69,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/QueryAnswer.jsx,134,mock,1,文本或模板,否,模拟状态展示,区分离线模型与上游模型，未制造查询行
+frontend_design/workspace/QueryAnswer.jsx,134,mock,2,文本或模板,否,模拟状态展示,区分离线模型与上游模型，未制造查询行
+frontend_design/workspace/QueryControls.jsx,135,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/QueryControls.jsx,138,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Schema.jsx,68,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/theme.css,27,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace/Workbench.jsx,144,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,351,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,365,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,365,placeholder,2,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,366,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,366,placeholder,2,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,808,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,847,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,948,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,954,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,955,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,956,未完成,1,文本或模板,否,错误提示,连接、历史或索引操作未完成时向用户报告状态
+frontend_design/workspace.html,1106,mock,1,文本或模板,否,模拟状态展示,区分离线模型与上游模型，未制造查询行
+frontend_design/workspace.html,1126,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1131,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1136,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1141,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1191,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1199,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1426,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+frontend_design/workspace.html,1441,placeholder,1,文本或模板,否,表单与样式,控件提示、组件参数或 CSS 伪元素
+scripts/browser_qa.ps1,29,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,47,mock,1,文本或模板,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/browser_qa.ps1,62,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,64,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,67,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,74,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,77,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,78,placeholder,1,文本或模板,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/browser_qa.ps1,79,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,81,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,86,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,93,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa.ps1,101,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,27,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,44,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,47,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,53,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,60,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,66,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,71,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,72,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,75,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,80,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_main_path.ps1,83,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_server.py,15,mock,1,模块顶层,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/browser_qa_server.py,20,mock,1,模块顶层,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/browser_qa_views.ps1,39,placeholder,1,文本或模板,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/browser_qa_views.ps1,68,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/browser_qa_views.ps1,77,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/check-frontend-build.cjs,74,pass,1,文本或模板,否,脚本验收,成功提示、断言或检查文本
+scripts/create_api_files.py,340,pass,1,模块顶层,否,旧版生成器,嵌入的旧 API 模板，不参与现行启动。重跑前审查覆盖范围
+scripts/evaluate_quality.py,5,mock,1,模块顶层,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/gen_api.py,287,pass,1,模块顶层,否,旧版生成器,嵌入的旧 API 模板，不参与现行启动。重跑前审查覆盖范围
+scripts/load_test.py,25,mock,1,模块顶层,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/load_test.py,53,mock,1,experiment,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_clickhouse_acceptance.sh,14,mock,1,文本或模板,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_model_evaluation.py,59,mock,1,main,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_model_evaluation.py,79,mock,1,main,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_nl2sql_acceptance.py,42,pass,1,failure,是,评估恢复,失败报告补计物理调用次数失败，不得视为零成本
+scripts/run_nl2sql_acceptance.py,67,mock,1,supervise,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_nl2sql_acceptance.py,100,pass,1,supervise,是,评估恢复,旧失败报告不可信时转统一失败路径
+scripts/run_nl2sql_acceptance.py,181,mock,1,main,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_real_db_tests.py,59,mock,1,test_environment,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/run_synthetic_baseline.py,45,mock,1,run_isolated,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/scale_load.py,5,mock,1,模块顶层,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/scale_load.py,60,mock,1,_prepare,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/scale_load.py,192,mock,1,run,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+scripts/scale_workers.py,61,mock,1,_apply_runtime_env,否,测试或评估控制,选择离线向量，检查模拟提示或拒绝以模拟模式冒充实测
+tests/fixtures/mysql_settings_worker.py,44,mock,1,run,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/fixtures/mysql_settings_worker.py,99,mock,1,main,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/fixtures/recovery_worker.py,25,mock,1,configure,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/fixtures/shared_query_worker.py,1,stub,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/fixtures/shared_query_worker.py,196,mock,1,main,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/real_db/test_mysql_coordination.py,76,mock,1,launch,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/real_db/test_mysql_coordination.py,194,pass,1,test_failed_owner_does_not_recycle_held_locks,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/real_db/test_mysql_coordination.py,223,pass,1,test_connection_loss_cancels_inflight_owner_before_scope_exits,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/real_db/test_shared_model_stream.py,64,pass,1,test_stream_owner_loss_stops_transport_and_keeps_usage_unknown,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/real_db/test_shared_sessions.py,68,mock,1,spawn,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_bus.py,190,pass,1,TestAgentBusSubscribeSend.test_misbehaving_subscriber_does_not_crash_bus.good_handler,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/test_agents/test_collaboration.py,20,stub,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_collaboration.py,78,stub,1,_build_test_orch._ToolEcho.execute,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_orchestrator.py,14,stub,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_orchestrator.py,189,stub,1,TestOrchestratorRun.orch,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_orchestrator.py,199,mock,1,TestOrchestratorRun.orch._SQLEcho.execute,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_agents/test_schema_retriever.py,93,pass,1,TestGlossaryAndRuleIntegration,否,测试文字,通过判据或测试说明
+tests/test_api/test_database_settings.py,82,notimplementederror,1,test_unimplemented_capabilities_match_real_dispatch,否,负例测试,期望未实现驱动明确报错
+tests/test_api/test_metric_query.py,74,mock,1,test_aggregate_results_and_zero_llm_calls,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_plan_execution.py,214,mock,1,test_explore_plan_returns_search_summary_without_sql,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_schema_api.py,233,pass,1,TestSearchSchema.test_search_tables_only,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/test_api/test_settings_llm.py,17,mock,1,real_mode,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_settings_llm.py,162,mock,1,TestQueryModelOverride.test_known_model_accepted,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,5,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,5,mock,2,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,18,mock,1,resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,20,mock,1,resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,20,mock,2,resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,108,mock,1,test_startup_interrupt_still_drains_owned_resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,111,mock,1,test_startup_interrupt_still_drains_owned_resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,120,mock,1,test_startup_interrupt_still_drains_owned_resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,121,mock,1,test_startup_interrupt_still_drains_owned_resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_api/test_storage_lifespan.py,122,mock,1,test_startup_interrupt_still_drains_owned_resources,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_core/test_self_heal.py,147,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_core/test_sql_generator.py,106,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_core/test_sql_generator.py,151,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_core/test_sql_generator.py,178,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_core/test_time_parser_l2.py,210,mock,1,TestLlmExtraction.test_real_router_mock_mode_returns_none,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_db/test_connections.py,48,notimplementederror,1,test_unimplemented_database_raises,否,负例测试,期望未实现驱动明确报错
+tests/test_db/test_connections.py,49,notimplementederror,1,test_unimplemented_database_raises,否,负例测试,期望未实现驱动明确报错
+tests/test_evaluation/test_nl2sql_runtime.py,309,pass,1,test_fresh_worker_uses_frozen_prompts_without_host_connections,否,测试文字,通过判据或测试说明
+tests/test_evaluation/test_nl2sql_runtime.py,316,mock,1,test_fresh_worker_uses_frozen_prompts_without_host_connections,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_evaluation/test_retrieval_capture.py,31,mock,1,test_capture_replays_scoped_parent_rankings,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_harness/test_runner_evaluation.py,350,pass,1,TestReflectionBranching.test_no_jump_when_revision_not_needed,否,测试文字,通过判据或测试说明
+tests/test_integration/test_e2e_pipeline.py,6,pass,1,模块顶层,否,测试文字,通过判据或测试说明
+tests/test_integration/test_e2e_pipeline.py,700,pass,1,TestFullPipeline.test_full_chain_parse_link_generate_validate,否,测试文字,通过判据或测试说明
+tests/test_integration/test_e2e_pipeline.py,716,mock,1,TestFullPipeline.test_full_chain_parse_link_generate_validate,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_integration/test_e2e_pipeline.py,979,mock,1,TestAPIIntegration,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_integration/test_e2e_pipeline.py,1212,mock,1,TestEndToEndVerification.test_pipeline_then_execute,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_integration/test_e2e_pipeline.py,1220,mock,1,TestEndToEndVerification.test_pipeline_then_execute,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_integration/test_e2e_pipeline.py,1233,mock,1,TestEndToEndVerification,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_knowledge/test_domain_manager.py,384,pass,1,TestDomainManagerDetectBest.test_detect_best_custom_threshold,否,测试文字,通过判据或测试说明
+tests/test_knowledge/test_metricflow_layer.py,493,pass,1,TestMetricFlowEngineEdgeCases.test_query_metrics_dialect_translation,否,测试文字,通过判据或测试说明
+tests/test_learning/test_query_pair_store.py,221,mock,1,test_embedding_client_shutdown_is_idempotent_and_lazy,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_factory.py,3,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_factory.py,27,mock,1,real_mode_env,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_factory.py,141,mock,1,TestBuildRouter.test_missing_agent_yml_no_crash,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_factory.py,164,mock,1,TestDefaultRouterSingleton.test_mock_under_test_env,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_factory_settings.py,27,mock,1,real_mode,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_router.py,346,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_router.py,453,mock,1,TestErrorClassification.test_missing_provider_in_chain,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_router.py,488,pass,1,TestIntegrationReadiness.test_litellm_import_handled_gracefully,否,测试文字,通过判据或测试说明
+tests/test_llm/test_router.py,574,mock,1,test_provider_transport_contract_is_offline,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_settings_structure.py,134,mock,1,test_nullable_text_and_empty_models_remain_compatible,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_llm/test_usage.py,191,pass,1,test_bound_and_snapshot,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/test_llm/test_usage.py,195,pass,1,test_bound_and_snapshot,是,测试控制,空回调、异常或模拟上下文，按测试断言判断
+tests/test_llm/test_usage_costs.py,176,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_dialect_translate.py,311,stub,1,TestAllDialectPairs.test_non_fully_supported_dialect,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,24,mock,1,node,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,217,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,223,mock,1,TestLLMInterpretation.test_llm_interpretation_populated,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,224,mock,1,TestLLMInterpretation.test_llm_interpretation_populated,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,234,mock,1,TestLLMInterpretation.test_llm_interpretation_populated,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_explain_plan.py,254,mock,1,TestLLMInterpretation.test_llm_handles_error_gracefully,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_parse_nl_node.py,317,stub,1,TestWorkflowRunnerCompat.test_workflow_chain_simulation,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_parse_nl_node.py,337,stub,1,TestWorkflowRunnerCompat.test_workflow_chain_simulation,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_nodes/test_respond.py,297,mock,1,TestLLMResponse.test_with_real_litellm_mock_mode,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_effective_settings.py,461,mock,1,test_provider_closed_after_cancelled_startup_and_normal_shutdown,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_effective_settings.py,481,mock,1,test_sparse_only_omits_embedding_and_dense_metadata,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_effective_settings.py,481,mock,2,test_sparse_only_omits_embedding_and_dense_metadata,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_effective_settings.py,504,mock,1,test_sparse_only_omits_embedding_and_dense_metadata,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_embedding.py,26,mock,1,TestMockEmbeddingProvider,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_embedding.py,38,mock,1,TestMockEmbeddingProvider.test_embed_single_text,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_embedding.py,84,mock,1,TestMockEmbeddingProvider.test_model_name_property,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_index_version_and_clients.py,5,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_rag/test_prediction_accounting.py,214,pass,1,test_fresh_offline_import_never_loads_litellm_or_router,否,测试文字,通过判据或测试说明
+tests/test_rag/test_prediction_accounting.py,219,pass,1,test_fresh_offline_import_never_loads_litellm_or_router,否,测试文字,通过判据或测试说明
+tests/test_workflow/test_plan_selector_l2_l3.py,4,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,8,mock,1,模块顶层,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,51,mock,1,_mock_router,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,53,mock,1,_mock_router,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,53,mock,2,_mock_router,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,53,mock,3,_mock_router,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,54,mock,1,_mock_router,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,61,stub,1,_RaisingRouter,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,292,mock,1,TestL3LLMSelection.test_l3_mock_router_returns_valid_plan,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,306,mock,1,TestL3LLMSelection.test_l3_irrelevant_text_falls_to_default,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,385,mock,1,TestLayerOrdering.test_l1_takes_priority_over_l2_and_l3,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果
+tests/test_workflow/test_plan_selector_l2_l3.py,395,mock,1,TestLayerOrdering.test_l2_takes_priority_over_l3,否,测试替身或说明,隔离依赖、模拟失败或构造特定返回，不能作为生产结果

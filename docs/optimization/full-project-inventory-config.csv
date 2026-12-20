@@ -1,0 +1,475 @@
+﻿类别,选项,类型或公开默认值,声明位置,实际入口,状态,核对位置或验证方式,实际行为和限制
+环境 Settings,APP_ENV,str / development,app/config/settings.py:16,app/config/settings.py · 仅声明,尚未实现,app/config/settings.py,未发现当前 app、main 或脚本用该字段控制服务，不能据此宣称已配置
+环境 Settings,APP_DEBUG,bool / true,app/config/settings.py:17,app/config/settings.py · 仅声明,尚未实现,app/config/settings.py,未发现当前 app、main 或脚本用该字段控制服务，不能据此宣称已配置
+环境 Settings,APP_HOST,str / 不列值,app/config/settings.py:18,main.py · Uvicorn,已实现但缺少验证,main.py,程序入口绑定地址或端口，命令行另起 Uvicorn 时由其自身参数决定
+环境 Settings,APP_PORT,int / 8001,app/config/settings.py:19,main.py · Uvicorn,已实现但缺少验证,main.py,程序入口绑定地址或端口，命令行另起 Uvicorn 时由其自身参数决定
+环境 Settings,SHARED_WORKER_RELEASE,str / 空,app/config/settings.py:20,app/harness/worker_bootstrap.py,已实现但缺少验证,tests/test_harness/test_worker_release.py,显式启用不可变包和共享协调，依赖 MySQL、索引及包一致性。真实多进程结果另见总验收
+环境 Settings,SHARED_WORKER_NAMESPACE,str / 空,app/config/settings.py:21,app/harness/worker_bootstrap.py,已实现但缺少验证,tests/test_harness/test_worker_release.py,显式启用不可变包和共享协调，依赖 MySQL、索引及包一致性。真实多进程结果另见总验收
+环境 Settings,DATABASE_URL,str / 不列值,app/config/settings.py:24,app/config/settings.py · 仅声明,尚未实现,app/config/settings.py,未发现当前 app、main 或脚本用该字段控制服务，不能据此宣称已配置
+环境 Settings,MYSQL_HOST,str / 不列值,app/config/settings.py:25,app/storage/mysql_store.py,已实现但缺少验证,tests/test_storage/test_mysql_tenant_scope.py,业务持久化连接，单进程与多进程的可降级范围不同。非查询目标配置
+环境 Settings,MYSQL_PORT,int / 3306,app/config/settings.py:26,app/storage/mysql_store.py,已实现但缺少验证,tests/test_storage/test_mysql_tenant_scope.py,业务持久化连接，单进程与多进程的可降级范围不同。非查询目标配置
+环境 Settings,MYSQL_USER,str / 不列值,app/config/settings.py:27,app/storage/mysql_store.py,已实现但缺少验证,tests/test_storage/test_mysql_tenant_scope.py,业务持久化连接，单进程与多进程的可降级范围不同。非查询目标配置
+环境 Settings,MYSQL_PASSWORD,str / 不列值,app/config/settings.py:28,app/storage/mysql_store.py,已实现但缺少验证,tests/test_storage/test_mysql_tenant_scope.py,业务持久化连接，单进程与多进程的可降级范围不同。非查询目标配置
+环境 Settings,MYSQL_DATABASE,str / 不列值,app/config/settings.py:29,app/storage/mysql_store.py,已实现但缺少验证,tests/test_storage/test_mysql_tenant_scope.py,业务持久化连接，单进程与多进程的可降级范围不同。非查询目标配置
+环境 Settings,OPENAI_API_KEY,str | None / 不列值,app/config/settings.py:32,app/llm/factory.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,系统提供商配置读取、回退分支离线验证。没有实测真实密钥。OPENAI_API_KEY 也供向量组件使用
+环境 Settings,ANTHROPIC_API_KEY,str | None / 不列值,app/config/settings.py:33,app/llm/factory.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,系统提供商配置读取、回退分支离线验证。没有实测真实密钥。OPENAI_API_KEY 也供向量组件使用
+环境 Settings,GOOGLE_API_KEY,str | None / 不列值,app/config/settings.py:34,app/llm/factory.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,系统提供商配置读取、回退分支离线验证。没有实测真实密钥。OPENAI_API_KEY 也供向量组件使用
+环境 Settings,DEEPSEEK_API_KEY,str | None / 不列值,app/config/settings.py:35,app/llm/factory.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,系统提供商配置读取、回退分支离线验证。没有实测真实密钥。OPENAI_API_KEY 也供向量组件使用
+环境 Settings,DEEPSEEK_BASE_URL,str / 不列值,app/config/settings.py:38,app/llm/factory.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,系统提供商配置读取、回退分支离线验证。没有实测真实密钥。OPENAI_API_KEY 也供向量组件使用
+环境 Settings,LLM_MOCK_MODE,bool / false,app/config/settings.py:39,app/llm/factory.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,显式模拟或无可用配置时离线，不能据模拟输出评估模型质量
+环境 Settings,LLM_MAX_CONCURRENCY,int (ge=1) / 4,app/config/settings.py:41,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_resilience.py,应用级路由容量、失败恢复和频率。提供商可有独立 RPM，0 关闭相应频率限制
+环境 Settings,LLM_MAX_RETRIES,"int (ge=0, le=3) / 1",app/config/settings.py:42,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_resilience.py,应用级路由容量、失败恢复和频率。提供商可有独立 RPM，0 关闭相应频率限制
+环境 Settings,LLM_TIMEOUT_SECONDS,float (gt=0) / 30,app/config/settings.py:43,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_resilience.py,应用级路由容量、失败恢复和频率。提供商可有独立 RPM，0 关闭相应频率限制
+环境 Settings,LLM_COOLDOWN_SECONDS,float (ge=0) / 5,app/config/settings.py:44,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_resilience.py,应用级路由容量、失败恢复和频率。提供商可有独立 RPM，0 关闭相应频率限制
+环境 Settings,LLM_RATE_LIMIT_RPM,int (ge=0) / 60,app/config/settings.py:45,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_resilience.py,应用级路由容量、失败恢复和频率。提供商可有独立 RPM，0 关闭相应频率限制
+环境 Settings,TENANT_LLM_ENDPOINTS,"dict[PositiveInt, list[str]] / 工厂",app/config/settings.py:46,app/llm/tenant_endpoints.py,已实现并通过验证,tests/test_security/test_tenant_model_endpoints.py,按租户审批 HTTPS 端点和路径，测试为本地地址校验，不证明上游可达
+环境 Settings,QUERY_TIMEOUT_SECONDS,float (gt=0) / 120,app/config/settings.py:48,app/api/query.py → app/workflow/query_service.py,已实现并通过验证,tests/test_api/test_runtime_limits.py,请求总截止时间和准入门，另受不可变部署的跨进程协调限制
+环境 Settings,CANDIDATE_REVIEW_ENABLED,bool / false,app/config/settings.py:49,app/workflow/plan_runtime.py,已实现并通过验证,tests/test_api/test_plan_execution.py,实验计划需显式开启、指定数据库与单候选，不能被自动选择
+环境 Settings,MAX_CONCURRENT_QUERIES,int (ge=1) / 8,app/config/settings.py:50,app/api/query.py → app/workflow/query_service.py,已实现并通过验证,tests/test_api/test_runtime_limits.py,请求总截止时间和准入门，另受不可变部署的跨进程协调限制
+环境 Settings,SCHEMA_CACHE_SECONDS,float (ge=0) / 30,app/config/settings.py:51,app/db/schema_extractor.py,已实现并通过验证,tests/test_db/test_sqlite_schema_revision.py,缓存有效期仍受连接、来源版本和主动刷新约束
+环境 Settings,SESSION_MAX_ENTRIES,int (ge=1) / 1000,app/config/settings.py:52,app/api/query.py,已实现并通过验证,tests/test_api/test_session_stream_boundaries.py,会话数量、版本、轮次和过期。不可变部署另有共享会话校验
+环境 Settings,SESSION_MAX_VERSIONS,int (ge=1) / 100,app/config/settings.py:53,app/api/query.py,已实现并通过验证,tests/test_api/test_session_stream_boundaries.py,会话数量、版本、轮次和过期。不可变部署另有共享会话校验
+环境 Settings,SESSION_MAX_TURNS,int (ge=1) / 50,app/config/settings.py:54,app/api/query.py,已实现并通过验证,tests/test_api/test_session_stream_boundaries.py,会话数量、版本、轮次和过期。不可变部署另有共享会话校验
+环境 Settings,SESSION_TTL_SECONDS,int (gt=0) / 3600,app/config/settings.py:55,app/api/query.py,已实现并通过验证,tests/test_api/test_session_stream_boundaries.py,会话数量、版本、轮次和过期。不可变部署另有共享会话校验
+环境 Settings,LLM_AUDIT_PATH,str / 空,app/config/settings.py:58,app/workflow/query_service.py → app/audit/store.py,已实现并通过验证,tests/test_llm/test_usage_audit.py,路径为空默认关闭，容量有界，候选摘要另行启用
+环境 Settings,LLM_AUDIT_MAX_RECORDS,"int (ge=1, le=10000) / 1000",app/config/settings.py:59,app/workflow/query_service.py → app/audit/store.py,已实现并通过验证,tests/test_llm/test_usage_audit.py,路径为空默认关闭，容量有界，候选摘要另行启用
+环境 Settings,LLM_AUDIT_CANDIDATE_DIGESTS,bool / false,app/config/settings.py:60,app/workflow/query_service.py → app/audit/store.py,已实现并通过验证,tests/test_llm/test_usage_audit.py,路径为空默认关闭，容量有界，候选摘要另行启用
+环境 Settings,RAG_EMBEDDING_PROVIDER,str / ollama,app/config/settings.py:63,app/knowledge/retrieval/embedding.py,已实现并通过验证,tests/test_rag/test_embedding.py,选择 ollama、openai、bge 或 mock，外部提供商另验
+环境 Settings,RAG_LANCEDB_DIR,str / 空,app/config/settings.py:64,app/rag/engine.py,已实现并通过验证,tests/test_rag/test_engine_startup.py,向量与 BM25 索引路径成对维护，切换版本单独重建
+环境 Settings,RAG_BM25_PATH,str / 空,app/config/settings.py:65,app/rag/engine.py,已实现并通过验证,tests/test_rag/test_engine_startup.py,向量与 BM25 索引路径成对维护，切换版本单独重建
+环境 Settings,OLLAMA_BASE_URL,str / 不列值,app/config/settings.py:66,app/knowledge/retrieval/embedding.py,依赖外部环境，暂时无法验证,tests/test_rag/test_ollama_embedding.py,有离线请求测试，真实服务、模型和维度以部署验证为准
+环境 Settings,OLLAMA_EMBEDDING_MODEL,str / embeddinggemma,app/config/settings.py:67,app/knowledge/retrieval/embedding.py,依赖外部环境，暂时无法验证,tests/test_rag/test_ollama_embedding.py,有离线请求测试，真实服务、模型和维度以部署验证为准
+环境 Settings,OLLAMA_EMBEDDING_DIM,int / 768,app/config/settings.py:68,app/knowledge/retrieval/embedding.py,依赖外部环境，暂时无法验证,tests/test_rag/test_ollama_embedding.py,有离线请求测试，真实服务、模型和维度以部署验证为准
+环境 Settings,MCP_SERVER_HOST,str / 不列值,app/config/settings.py:79,app/config/settings.py · 仅声明,尚未实现,app/config/settings.py,未发现当前 app、main 或脚本用该字段控制服务，不能据此宣称已配置
+环境 Settings,MCP_SERVER_PORT,int / 8080,app/config/settings.py:80,app/config/settings.py · 仅声明,尚未实现,app/config/settings.py,未发现当前 app、main 或脚本用该字段控制服务，不能据此宣称已配置
+环境 Settings,MAX_RESULT_ROWS,int / 1000,app/config/settings.py:83,app/nodes/execute_sql.py → app/harness/direct_sql.py,已实现并通过验证,tests/test_harness/test_direct_sql.py,与 agent.yml、模板及调用方更严限制取小值，超时另受驱动能力约束
+环境 Settings,STATEMENT_TIMEOUT_MS,int / 30000,app/config/settings.py:84,app/nodes/execute_sql.py → app/harness/direct_sql.py,已实现并通过验证,tests/test_harness/test_direct_sql.py,与 agent.yml、模板及调用方更严限制取小值，超时另受驱动能力约束
+环境 Settings,READ_ONLY,bool / true,app/config/settings.py:85,app/nodes/execute_sql.py → app/security/sql_policy.py,部分实现,tests/test_security/test_execution_boundary.py,设置字段存在，应用执行始终实施只读策略，改为假不能授权写入
+环境 Settings,AUTH_MYSQL_HOST,str / 不列值,app/config/settings.py:88,app/auth/database.py,已实现但缺少验证,tests/real_db/test_tenant_auth_mysql.py,身份库连接和用户态校验，业务库可选不能替代身份库
+环境 Settings,AUTH_MYSQL_PORT,int / 不列值,app/config/settings.py:89,app/auth/database.py,已实现但缺少验证,tests/real_db/test_tenant_auth_mysql.py,身份库连接和用户态校验，业务库可选不能替代身份库
+环境 Settings,AUTH_MYSQL_USER,str / 不列值,app/config/settings.py:90,app/auth/database.py,已实现但缺少验证,tests/real_db/test_tenant_auth_mysql.py,身份库连接和用户态校验，业务库可选不能替代身份库
+环境 Settings,AUTH_MYSQL_PASSWORD,str / 不列值,app/config/settings.py:91,app/auth/database.py,已实现但缺少验证,tests/real_db/test_tenant_auth_mysql.py,身份库连接和用户态校验，业务库可选不能替代身份库
+环境 Settings,AUTH_MYSQL_DATABASE,str / 不列值,app/config/settings.py:92,app/auth/database.py,已实现但缺少验证,tests/real_db/test_tenant_auth_mysql.py,身份库连接和用户态校验，业务库可选不能替代身份库
+环境 Settings,ADMIN_USER_IDS,list[int] / 不列值,app/config/settings.py:94,app/auth/access.py,已实现并通过验证,tests/test_security/test_route_permissions.py,系统管理员与获准租户管理员分别判定，普通账户没有业务管理权限
+环境 Settings,TENANT_ADMIN_USER_IDS,"dict[PositiveInt, list[PositiveInt]] / 工厂",app/config/settings.py:95,app/auth/access.py,已实现并通过验证,tests/test_security/test_route_permissions.py,系统管理员与获准租户管理员分别判定，普通账户没有业务管理权限
+环境 Settings,TENANT_QUERY_PROFILES_PATH,str / 空,app/config/settings.py:96,app/db/tenant_profiles.py,已实现但缺少验证,tests/test_security/test_tenant_identity.py,单进程管理员预置的租户目标，验证租户注册及连接绑定
+环境 Settings,REGISTRATION_TOKEN,str | None / 不列值,app/config/settings.py:97,app/api/auth.py,已实现并通过验证,tests/test_security/test_account_boundaries.py,注册邀请校验，未配置时行为由接口保护分支决定
+环境 Settings,CORS_ORIGINS,list[str] / 不列值,app/config/settings.py:98,app/api/__init__.py,已实现但缺少验证,tests/test_security/test_account_boundaries.py,显式允许的浏览器来源，部署时核对实际域名
+环境 Settings,JWT_SECRET,str / 不列值,app/config/settings.py:101,app/auth/security.py · app/security/crypto.py,已实现但缺少验证,tests/test_security/test_account_boundaries.py,身份签名、令牌有效期和本地凭据保护，真实凭据轮换需部署验证
+环境 Settings,JWT_ALGORITHM,str / HS256,app/config/settings.py:102,app/auth/security.py · app/security/crypto.py,已实现但缺少验证,tests/test_security/test_account_boundaries.py,身份签名、令牌有效期和本地凭据保护，真实凭据轮换需部署验证
+环境 Settings,JWT_EXPIRE_MINUTES,int / 1440,app/config/settings.py:103,app/auth/security.py · app/security/crypto.py,已实现但缺少验证,tests/test_security/test_account_boundaries.py,身份签名、令牌有效期和本地凭据保护，真实凭据轮换需部署验证
+环境 Settings,AGENT_CONFIG_PATH,str / app/config/agent.yml,app/config/settings.py:106,app/workflow/query_service.py · app/llm/factory.py,已实现并通过验证,tests/test_api/test_harness_settings.py,进程初始化时选择配置文件，权限和约束按实际配置源刷新
+环境 Settings,METRIC_CATALOG_PATH,str / 空,app/config/settings.py:107,app/harness/metric_catalog_runtime.py,已实现并通过验证,tests/test_api/test_metric_query.py,显式加载版本化目录，多工作进程模式还要求封存内容一致
+独立环境读取,OPENAI_BASE_URL,str / 不列值,app/llm/factory.py,app/llm/factory.py,已实现但缺少验证,tests/test_llm/test_factory.py,系统 OpenAI 兼容端点，仅适用于对应的工厂分支
+独立环境读取,DE_TRACE_DIR,str / 不列值,app/models/workflow.py,app/models/workflow.py,已实现并通过验证,tests/test_storage/test_workflow_trace_tenant_scope.py,指定工作流 JSONL 目录
+独立环境读取,DE_PLAN_HISTORY,str / 不列值,app/workflow/plan_selection.py,app/workflow/plan_selection.py,已实现并通过验证,tests/test_workflow/test_history_limits.py,指定计划历史 SQLite 文件
+独立环境读取,DE_LEARNED_RULES,str / 不列值,app/learning/rule_registry.py,app/learning/rule_registry.py,已实现并通过验证,tests/test_api/test_query_rules.py,指定学习规则 SQLite 文件
+Agent 配置,agent.name,QueryHarness,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,元数据或已解析字段，不直接控制公共查询
+Agent 配置,agent.version,0.1.0,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,元数据或已解析字段，不直接控制公共查询
+Agent 配置,agent.provider.default,deepseek-v4-flash,app/config/agent.yml,app/llm/factory.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,启动模型和备用链，可由持久设置重建覆盖。权限热加载与模型加载是不同入口
+Agent 配置,agent.provider.fallback,列表（0 项）,app/config/agent.yml,app/llm/factory.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,启动模型和备用链，可由持久设置重建覆盖。权限热加载与模型加载是不同入口
+Agent 配置,agent.nodes.schema_linking.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.schema_linking.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.schema_linking.permissions.hybrid_search,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.schema_linking.permissions.lookup_term,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.schema_linking.skills,列表（0 项）,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,节点技能清单已解析，主查询未自动加载为可执行权限
+Agent 配置,agent.nodes.generate_sql.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.generate_sql.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.generate_sql.permissions.build_prompt,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.generate_sql.permissions.call_llm,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.generate_sql.streaming,true,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,配置解析器保存此字段，公共请求的 SSE 事件和单独模型流接口独立
+Agent 配置,agent.nodes.candidate_review.tools,列表（1 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.candidate_review.permissions.call_llm,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.execute_sql.model,none,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.execute_sql.tools,列表（1 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.execute_sql.permissions.execute_read_query,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.execute_sql.permissions.execute_write_query,deny,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,写操作另受统一只读策略阻断，不因更改权限表而放行
+Agent 配置,agent.nodes.validate_sql.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.validate_sql.tools,列表（3 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.validate_sql.permissions.validate_syntax,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.validate_sql.permissions.check_schema_refs,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.validate_sql.permissions.explain_plan,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.parse_nl.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.parse_nl.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.parse_nl.permissions.parse_language,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.parse_nl.permissions.extract_time_entities,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.reflection.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.reflection.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.reflection.permissions.analyze_error,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.reflection.permissions.compare_results,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.hybrid_search.model,none,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.hybrid_search.tools,列表（3 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.hybrid_search.permissions.bm25_search,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.hybrid_search.permissions.vector_search,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.hybrid_search.permissions.rrf_fusion,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.metric_resolve.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.metric_resolve.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.metric_resolve.permissions.metricflow_query,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.metric_resolve.permissions.lookup_metric,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.explain_plan.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.explain_plan.tools,列表（2 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.explain_plan.permissions.execute_explain,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.explain_plan.permissions.interpret_plan,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.dialect_translate.model,none,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.dialect_translate.tools,列表（1 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.dialect_translate.permissions.dialect_translate,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.format_sql.model,none,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.format_sql.tools,列表（1 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.format_sql.permissions.format_sql,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.respond.model,deepseek-v4-flash,app/config/agent.yml,app/workflow/plan_runtime.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析节点标签，公共请求使用显式模型或当前路由默认模型
+Agent 配置,agent.nodes.respond.tools,列表（1 项）,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.respond.permissions.call_llm,allow,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_harness/test_permission.py,按节点声明和 required_tools 检查，默认拒绝。工具名出现在授权表不表示每次都会实际调用
+Agent 配置,agent.nodes.respond.streaming,false,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,配置解析器保存此字段，公共请求的 SSE 事件和单独模型流接口独立
+Agent 配置,agent.agents.enabled,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.default_collaboration_mode,pipeline,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.max_feedback_rounds,3,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.parallel_agents,2,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.trace.enabled,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.trace.sse_events,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.trace.emit_handoff,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.trace.emit_collaboration,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.orchestrator.model,deepseek-v4-flash,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.nl_understander.model,none,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.schema_retriever.model,none,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.sql_generator.model,deepseek-v4-flash,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.sql_generator.strategies,列表（2 项）,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.sql_validator.model,deepseek-v4-flash,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.tool_executor.model,none,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.agents.agent_configs.feedback_processor.model,none,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.subagents.enabled,true,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.subagents.config_dir,app/config/subagents,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.subagents.auto_activate,false,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.subagents.max_instances,50,app/config/agent.yml,app/bootstrap.py,尚未实现,tests/test_api/test_bootstrap_lifecycle.py,AgentConfig 未读取该节，Agent 注册由 bootstrap 决定。领域实例另取独立 YAML
+Agent 配置,agent.skills.mode,auto,app/config/agent.yml,app/harness/skill_manager.py,部分实现,tests/test_harness/test_skill_manager.py,有独立技能加载类，不能假定公共查询按其自动装载工具
+Agent 配置,agent.skills.directory,./skills,app/config/agent.yml,app/harness/skill_manager.py,部分实现,tests/test_harness/test_skill_manager.py,有独立技能加载类，不能假定公共查询按其自动装载工具
+Agent 配置,agent.skills.preload,列表（0 项）,app/config/agent.yml,app/harness/skill_manager.py,部分实现,tests/test_harness/test_skill_manager.py,有独立技能加载类，不能假定公共查询按其自动装载工具
+Agent 配置,agent.workflow.default,gensql_agentic,app/config/agent.yml,app/workflow/plan_selection.py,部分实现,tests/test_api/test_plan_selection_api.py,只解析。实际默认 request_query，是否自动选择由请求 auto_plan 决定
+Agent 配置,agent.workflow.auto_select,true,app/config/agent.yml,app/workflow/plan_selection.py,部分实现,tests/test_api/test_plan_selection_api.py,只解析。实际默认 request_query，是否自动选择由请求 auto_plan 决定
+Agent 配置,agent.memory.builtin_subagents.gen_sql,false,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.builtin_subagents.schema_linking,false,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.builtin_subagents.validate_sql,false,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.builtin_subagents.execute_sql,false,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.builtin_subagents.reflection,false,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.chat,true,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.user_subagents.default,true,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.storage.subagent,:memory:,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.storage.top_level,~/.queryharness/sessions/,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.memory.isolation,node_name,app/config/agent.yml,app/api/query.py,部分实现,tests/test_api/test_session_stream_boundaries.py,旧记忆模块选项。公共会话由 Settings 和共享会话策略控制
+Agent 配置,agent.global_context.source,AGENTS.md,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析，全局说明文件没有自动注入公共请求提示的有效调用链
+Agent 配置,agent.global_context.inject_lines,200,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析，全局说明文件没有自动注入公共请求提示的有效调用链
+Agent 配置,agent.global_context.auto_reload,true,app/config/agent.yml,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,已解析，全局说明文件没有自动注入公共请求提示的有效调用链
+Agent 配置,agent.constraints.max_llm_calls_per_query,10,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_api/test_harness_settings.py,查询服务构造 ConstraintLimits，节点调用、反射轮数和执行上限按用途消费
+Agent 配置,agent.constraints.max_node_retries,3,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_api/test_harness_settings.py,查询服务构造 ConstraintLimits，节点调用、反射轮数和执行上限按用途消费
+Agent 配置,agent.constraints.reflection_max_rounds,3,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_api/test_harness_settings.py,查询服务构造 ConstraintLimits，节点调用、反射轮数和执行上限按用途消费
+Agent 配置,agent.constraints.reflection_on_exhausted,force_output,app/config/agent.yml,app/harness/runner.py,部分实现,tests/test_api/test_harness_settings.py,已解析。实际迭代或修正预算耗尽为 aborted，不将 force_output 当作成功
+Agent 配置,agent.constraints.session_ttl_seconds,3600,app/config/agent.yml,app/harness/runner.py,部分实现,tests/test_api/test_harness_settings.py,已解析。公共会话有效期使用 Settings.session_ttl_seconds
+Agent 配置,agent.constraints.read_only,true,app/config/agent.yml,app/harness/runner.py,部分实现,tests/test_api/test_harness_settings.py,字段可解析，执行仍始终只读
+Agent 配置,agent.constraints.max_result_rows,1000,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_api/test_harness_settings.py,查询服务构造 ConstraintLimits，节点调用、反射轮数和执行上限按用途消费
+Agent 配置,agent.constraints.statement_timeout_ms,30000,app/config/agent.yml,app/harness/runner.py,已实现并通过验证,tests/test_api/test_harness_settings.py,查询服务构造 ConstraintLimits，节点调用、反射轮数和执行上限按用途消费
+Agent 配置扩展,agent.provider.litellm_config,str,app/harness/config_loader.py,app/harness/config_loader.py,部分实现,tests/test_harness/test_type_boundaries.py,解析器可识别，默认 YAML 未设置，主工厂未用它加载任意文件
+设置 API 与历史存储,llm.default_model,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.fallback_model,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.routing_strategy,字段名,app/api/settings.py,/api/v1/settings/llm,已废弃,tests/test_api/test_settings_llm.py,历史设置字段，更新接口拒绝此额外字段。temperature_policy 为 caller_supplied，SQL 生成温度取自工作流步骤
+设置 API 与历史存储,llm.temperature,字段名,app/api/settings.py,/api/v1/settings/llm,已废弃,tests/test_api/test_settings_llm.py,历史设置字段，更新接口拒绝此额外字段。temperature_policy 为 caller_supplied，SQL 生成温度取自工作流步骤
+设置 API 与历史存储,llm.max_tokens,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.openai.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.openai.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.openai.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.openai.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.openai.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.anthropic.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.anthropic.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.anthropic.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.anthropic.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.anthropic.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.deepseek.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.deepseek.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.deepseek.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.deepseek.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.deepseek.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.google.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.google.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.google.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.google.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.google.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.qwen.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.qwen.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.qwen.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.qwen.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.qwen.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.groq.enabled,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.groq.models,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,llm.providers.groq.api_key_configured,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.groq.api_key_enc,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,状态或内部加密存储字段，非可直接编辑属性。更新时提交 api_key，不能回读原文
+设置 API 与历史存储,llm.providers.groq.base_url,字段名,app/api/settings.py,/api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,设置保存后重建路由。密钥解密和启用状态影响可用提供商，真实服务另验
+设置 API 与历史存储,harness.read_only,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.max_llm_calls,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.max_result_rows,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.query_timeout_s,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.session_ttl_s,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.max_retries,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,harness.max_candidates,字段名,app/api/settings.py,/api/v1/settings/harness,已废弃,tests/test_api/test_harness_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.sqlite,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.duckdb,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.postgresql,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.mysql,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.clickhouse,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.snowflake,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.starrocks,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.bigquery,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.redshift,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.databricks,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.dialects_enabled.trino,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.connection_pool_size,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,database.connection_timeout_s,字段名,app/api/settings.py,/api/v1/settings/database,已废弃,tests/test_api/test_database_settings.py,历史存储键不再应用。GET 提供实际能力或政策，PUT 返回 409
+设置 API 与历史存储,rag.bm25_weight,字段名,app/api/settings.py,/api/v1/settings/rag,已实现并通过验证,tests/test_rag/test_effective_settings.py,全局融合权重，单改一项会推算另一项，二者之和为 1。区分配置与生效值
+设置 API 与历史存储,rag.vector_weight,字段名,app/api/settings.py,/api/v1/settings/rag,已实现并通过验证,tests/test_rag/test_effective_settings.py,全局融合权重，单改一项会推算另一项，二者之和为 1。区分配置与生效值
+设置 API 与历史存储,rag.top_k,字段名,app/api/settings.py,/api/v1/settings/rag,已废弃,tests/test_rag/test_effective_settings.py,旧存储项在 unsupported_fields 中明确列出，不能通过 PUT 更改实际检索器
+设置 API 与历史存储,rag.similarity_threshold,字段名,app/api/settings.py,/api/v1/settings/rag,已废弃,tests/test_rag/test_effective_settings.py,旧存储项在 unsupported_fields 中明确列出，不能通过 PUT 更改实际检索器
+设置 API 与历史存储,rag.embedding_model,字段名,app/api/settings.py,/api/v1/settings/rag,已废弃,tests/test_rag/test_effective_settings.py,旧存储项在 unsupported_fields 中明确列出，不能通过 PUT 更改实际检索器
+API 可写载荷,llm.default_model,str | None,app/api/settings.py:207,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.fallback_model,str | None,app/api/settings.py:208,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.max_tokens,int | None,app/api/settings.py:209,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.providers,"dict[str, LLMProviderUpdate] | None",app/api/settings.py:210,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,rag.bm25_weight,float | None,app/api/settings.py:216,PUT /api/v1/settings/rag,已实现并通过验证,tests/test_rag/test_effective_settings.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,rag.vector_weight,float | None,app/api/settings.py:217,PUT /api/v1/settings/rag,已实现并通过验证,tests/test_rag/test_effective_settings.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.providers.<名称>.enabled,bool | None,app/api/settings.py:198,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.providers.<名称>.api_key,str | None,app/api/settings.py:199,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.providers.<名称>.base_url,str | None,app/api/settings.py:200,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+API 可写载荷,llm.providers.<名称>.models,list[str] | None,app/api/settings.py:201,PUT /api/v1/settings/llm,已实现并通过验证,tests/test_api/test_settings_llm.py,遵循当前请求结构和权限。上层旁路配置或供应商凭据可用性另验
+存储兼容,llm.providers.<名称>.rate_limit_rpm,非负整数,app/llm/settings_validation.py,app/llm/factory.py,部分实现,tests/test_llm/test_settings_structure.py,存储读取和工厂支持。提供商更新模型没有此可编辑字段
+计划 YAML,description,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,id,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,name,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.evaluation.enabled,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.evaluation.metrics,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.failure_policy.max_retries,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.failure_policy.on_exhausted,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,部分实现,tests/test_workflow/test_plan_runtime.py,已加载。修正跳转由固定节点标识决定，预算耗尽返回 aborted，不支持任意跳转
+计划 YAML,plan.max_iterations,"应用模板 candidate_review, chat_agentic, explore, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].config.auto_revise,应用模板 reflection,app/workflow/plans/*.yml,app/workflow/plan_runtime.py → app/nodes,已实现并通过验证,tests/test_api/test_plan_execution.py,节点按步骤读取。生成温度和检索参数与显示层设置分离
+计划 YAML,plan.node_order[].config.indent_width,应用模板 explore,app/workflow/plans/*.yml,app/nodes/respond.py · app/nodes/format_sql.py,部分实现,tests/test_workflow/test_plan_runtime.py,单独响应和格式化节点支持相应选项，explore 走摘要分支，chat 没有结果集预览
+计划 YAML,plan.node_order[].config.keyword_case,应用模板 explore,app/workflow/plans/*.yml,app/nodes/respond.py · app/nodes/format_sql.py,部分实现,tests/test_workflow/test_plan_runtime.py,单独响应和格式化节点支持相应选项，explore 走摘要分支，chat 没有结果集预览
+计划 YAML,plan.node_order[].config.language,应用模板 chat_agentic,app/workflow/plans/*.yml,app/nodes/respond.py · app/nodes/format_sql.py,部分实现,tests/test_workflow/test_plan_runtime.py,单独响应和格式化节点支持相应选项，explore 走摘要分支，chat 没有结果集预览
+计划 YAML,plan.node_order[].config.max_candidates,"应用模板 chat_agentic, ez_query, gensql_agentic, reflection",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,部分实现,tests/test_workflow/test_plan_runtime.py,首次生成由请求 num_candidates 覆盖，后续使用节点配置。不会提高调用预算
+计划 YAML,plan.node_order[].config.max_rows,"应用模板 ez_query, gensql_agentic, metric_query, reflection",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].config.mode,应用模板 reflection,app/workflow/plans/*.yml,app/workflow/plan_runtime.py → app/nodes,已实现并通过验证,tests/test_api/test_plan_execution.py,节点按步骤读取。生成温度和检索参数与显示层设置分离
+计划 YAML,plan.node_order[].config.preview_rows,应用模板 chat_agentic,app/workflow/plans/*.yml,app/nodes/respond.py · app/nodes/format_sql.py,部分实现,tests/test_workflow/test_plan_runtime.py,单独响应和格式化节点支持相应选项，explore 走摘要分支，chat 没有结果集预览
+计划 YAML,plan.node_order[].config.reindent,应用模板 explore,app/workflow/plans/*.yml,app/nodes/respond.py · app/nodes/format_sql.py,部分实现,tests/test_workflow/test_plan_runtime.py,单独响应和格式化节点支持相应选项，explore 走摘要分支，chat 没有结果集预览
+计划 YAML,plan.node_order[].config.target,"应用模板 chat_agentic, explore",app/workflow/plans/*.yml,app/workflow/plan_runtime.py → app/nodes,已实现并通过验证,tests/test_api/test_plan_execution.py,节点按步骤读取。生成温度和检索参数与显示层设置分离
+计划 YAML,plan.node_order[].config.temperature,"应用模板 chat_agentic, ez_query, gensql_agentic, reflection",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py → app/nodes/generate_sql.py,已实现并通过验证,tests/test_api/test_plan_execution.py,仅接受有限非负数值。生成节点未声明时按 0.3，ez_query 为 0.1，反射首轮和修正为 0.3、0.5。提供商另有参数限制
+计划 YAML,plan.node_order[].config.timeout_ms,"应用模板 chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,执行节点取最严限额。解析和指标节点的同名字段不形成通用节点计时器
+计划 YAML,plan.node_order[].config.top_k,"应用模板 chat_agentic, explore",app/workflow/plans/*.yml,app/workflow/plan_runtime.py → app/nodes,已实现并通过验证,tests/test_api/test_plan_execution.py,节点按步骤读取。生成温度和检索参数与显示层设置分离
+计划 YAML,plan.node_order[].depends_on,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].id,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].node,"应用模板 candidate_review, chat_agentic, explore, ez_query, gensql_agentic, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].on_fail,应用模板 reflection,app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,部分实现,tests/test_workflow/test_plan_runtime.py,已加载。修正跳转由固定节点标识决定，预算耗尽返回 aborted，不支持任意跳转
+计划 YAML,plan.node_order[].on_failure,"应用模板 candidate_review, chat_agentic, explore, gensql_agentic, metric_query, reflection",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.node_order[].on_pass,应用模板 reflection,app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,已实现并通过验证,tests/test_workflow/test_plan_runtime.py,加载结构和依赖由固定模板与运行器检查
+计划 YAML,plan.on_exhausted,"应用模板 candidate_review, chat_agentic, explore, metric_query, reflection, request_query",app/workflow/plans/*.yml,app/harness/plan_loader.py → app/harness/runner.py,部分实现,tests/test_workflow/test_plan_runtime.py,已加载。修正跳转由固定节点标识决定，预算耗尽返回 aborted，不支持任意跳转
+领域 YAML,currency,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,可以保存的领域属性，未证明能自动完成所有币种或跨时区 SQL 转换
+领域 YAML,databases[].name,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,databases[].tables,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,已实现并通过验证,tests/test_knowledge/test_domain_manager.py,领域选择或表名匹配，实际查询目标另由连接注册表限定
+领域 YAML,databases[].type,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,description.en,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,description.zh,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].description,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].mapping.condition,领域字段,app/knowledge/domain_manager.py,app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].mapping.expression,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/schema_retriever.py,已实现并通过验证,tests/test_knowledge/test_domain_schema_link.py,业务词和表列映射进入 Schema 关联，无法判定唯一表的裸列不强行关联
+领域 YAML,glossary[].mapping.precision,领域字段,app/knowledge/domain_manager.py,app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].mapping.table,领域字段,app/knowledge/domain_manager.py,app/knowledge/schema_retriever.py,已实现并通过验证,tests/test_knowledge/test_domain_schema_link.py,业务词和表列映射进入 Schema 关联，无法判定唯一表的裸列不强行关联
+领域 YAML,glossary[].mapping.type,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].tags,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,glossary[].term,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/schema_retriever.py,已实现并通过验证,tests/test_knowledge/test_domain_schema_link.py,业务词和表列映射进入 Schema 关联，无法判定唯一表的裸列不强行关联
+领域 YAML,glossary[].term_en,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/schema_retriever.py,已实现并通过验证,tests/test_knowledge/test_domain_schema_link.py,业务词和表列映射进入 Schema 关联，无法判定唯一表的裸列不强行关联
+领域 YAML,keywords,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,已实现并通过验证,tests/test_knowledge/test_domain_manager.py,领域选择或表名匹配，实际查询目标另由连接注册表限定
+领域 YAML,label.en,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,label.zh,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,领域元数据，解析进入 DomainConfig，没有单独的授权或执行效果
+领域 YAML,name,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,已实现并通过验证,tests/test_knowledge/test_domain_manager.py,领域选择或表名匹配，实际查询目标另由连接注册表限定
+领域 YAML,rules[].description,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/core/prompt_builder.py,部分实现,tests/test_knowledge/test_domain_manager.py,业务规则进入领域上下文，具体效果取决于提示或支持的校验项，不执行任意模板代码
+领域 YAML,rules[].enforce,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/core/prompt_builder.py,部分实现,tests/test_knowledge/test_domain_manager.py,业务规则进入领域上下文，具体效果取决于提示或支持的校验项，不执行任意模板代码
+领域 YAML,rules[].id,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/core/prompt_builder.py,部分实现,tests/test_knowledge/test_domain_manager.py,业务规则进入领域上下文，具体效果取决于提示或支持的校验项，不执行任意模板代码
+领域 YAML,rules[].pattern,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/core/prompt_builder.py,部分实现,tests/test_knowledge/test_domain_manager.py,业务规则进入领域上下文，具体效果取决于提示或支持的校验项，不执行任意模板代码
+领域 YAML,rules[].sql_template,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/core/prompt_builder.py,部分实现,tests/test_knowledge/test_domain_manager.py,业务规则进入领域上下文，具体效果取决于提示或支持的校验项，不执行任意模板代码
+领域 YAML,timezone,领域字段,"app/config/domains/{ecommerce,finance}.yml",app/knowledge/domain_manager.py,部分实现,tests/test_knowledge/test_domain_manager.py,可以保存的领域属性，未证明能自动完成所有币种或跨时区 SQL 转换
+旧领域样例,domain.name,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.label.zh,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.label.en,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.description.zh,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.description.en,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.databases[].alias,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.databases[].connection,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.keywords,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.timezone,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,domain.currency,旧目录样例,app/config/domains/default/domain.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,glossary.terms,旧目录样例,app/config/domains/default/glossary.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+旧领域样例,rules.rules,旧目录样例,app/config/domains/default/rules.yaml,app/knowledge/domain_manager.py · load_all,尚未实现,tests/test_knowledge/test_domain_manager.py,当前目录仅扫描顶层 *.yml，未见自动装载此分文件布局的调用
+子 Agent YAML,access_control.allowed_users,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/api/subagents.py · app/subagent/manager.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,access_control.rate_limit,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/router.py,部分实现,tests/test_subagent/test_router.py,独立 Router 支持投递或请求计数，不能据此推断公共 REST 自动发布路由或按此值限流
+子 Agent YAML,capabilities,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,context.databases[].alias,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,部分实现,tests/test_api/test_subagent_workflow.py,示例描述字段，不能替代 db_id 绑定，缺少绑定时拒绝执行
+子 Agent YAML,context.databases[].connection_ref,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,部分实现,tests/test_api/test_subagent_workflow.py,示例描述字段，不能替代 db_id 绑定，缺少绑定时拒绝执行
+子 Agent YAML,context.databases[].db_id,实例字段,app/subagent/workflow.py,app/subagent/workflow.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,context.enable_execution,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,context.enable_multi_candidate,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,context.enable_sql_edit,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,context.max_turns,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,delivery[].endpoint,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/router.py,部分实现,tests/test_subagent/test_router.py,独立 Router 支持投递或请求计数，不能据此推断公共 REST 自动发布路由或按此值限流
+子 Agent YAML,delivery[].path,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/router.py,部分实现,tests/test_subagent/test_router.py,独立 Router 支持投递或请求计数，不能据此推断公共 REST 自动发布路由或按此值限流
+子 Agent YAML,delivery[].tool_prefix,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/router.py,部分实现,tests/test_subagent/test_router.py,独立 Router 支持投递或请求计数，不能据此推断公共 REST 自动发布路由或按此值限流
+子 Agent YAML,delivery[].type,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/router.py,部分实现,tests/test_subagent/test_router.py,独立 Router 支持投递或请求计数，不能据此推断公共 REST 自动发布路由或按此值限流
+子 Agent YAML,description,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,domain,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/workflow.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,label.en,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,label.zh,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,llm_config.max_tokens,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,llm_config.model,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,llm_config.temperature,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/subagent/manager.py,部分实现,tests/test_subagent/test_manager.py,已解析的实例元数据，公共查询模型和会话按服务端实际约束处理
+子 Agent YAML,name,实例字段,app/config/subagents/ecommerce_analyst.yaml,app/api/subagents.py · app/subagent/manager.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,tenant_id,实例字段,app/subagent/manager.py,app/api/subagents.py · app/subagent/manager.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+子 Agent YAML,workflow_enabled,实例字段,app/subagent/manager.py,app/api/subagents.py · app/subagent/manager.py,已实现并通过验证,tests/test_api/test_subagent_workflow.py,必须启用工作流并满足租户、用户、领域、能力和数据库的约束
+共享子 Agent 清单,profile,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].name,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].tenant_id,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].domain,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].database_ids,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].capabilities,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].allowed_users,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].enable_execution,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+共享子 Agent 清单,subagents[].enable_multi_candidate,shared-subagents-v1,app/subagent/sealed_catalog.py,app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_subagent_catalog.py,严格校验字段、租户与数据库绑定。能力仅限 nl_query、metric_query
+指标目录,version,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].domain,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].database,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].tenant_id,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].metrics[].name,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].metrics[].table,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].metrics[].column,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].metrics[].aggregation,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,bindings[].metrics[].dimensions,v1 / v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_knowledge/test_metric_catalog.py,部署方指定目录，按租户、领域、库查找，公开请求不能指定文件路径
+指标目录,format,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].metrics[].date_column,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].lookup.fact_table,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].lookup.fact_key,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].lookup.table,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].lookup.key,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+指标目录,bindings[].lookup.dimensions,metric-catalog-v2,app/knowledge/metric_catalog.py,app/nodes/metric_resolve.py,已实现并通过验证,tests/test_api/test_metric_query.py,v2 允许日期列和维度查找绑定，校验标识符、事实表及别名。真实范围受服务端目录限制
+共享发布包,format_version,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,files,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,index_roots,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,connections_enc,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,metric_catalog.path,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,metric_catalog.version,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,metric_catalog.sha256,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,subagent_catalog.path,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+共享发布包,subagent_catalog.sha256,元数据，不列内容,app/harness/worker_release.py,app/harness/worker_bootstrap.py,已实现并通过验证,tests/test_harness/test_worker_release.py,启动校验版本、绝对路径、加密连接、摘要和可选封存目录。真实多进程条件另见总验收
+按租户提供连接,<租户ID>[].db_id,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].db_type,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].config.host,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].config.port,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].config.user,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].config.password,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+按租户提供连接,<租户ID>[].config.database,仅 MySQL / PostgreSQL,app/harness/worker_release.py,app/db/tenant_profiles.py · app/harness/worker_release.py,已实现并通过验证,tests/test_harness/test_worker_release.py,单进程和共享发布包共用结构校验。发布包 v1 为默认组，v2 为按租户分组。凭据不列值
+连接请求,alias,标识与展示,app/api/schema.py,app/db/connections.py,已实现并通过验证,tests/test_api/test_schema_api.py,REST 接收顶层 alias 和 db_type，服务端构造 db_id，别名不授权
+连接请求,db_type,标识与展示,app/api/schema.py,app/db/connections.py,已实现并通过验证,tests/test_api/test_schema_api.py,REST 接收顶层 alias 和 db_type，服务端构造 db_id，别名不授权
+连接参数 sqlite,config.path,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 sqlite,config.check_same_thread,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 duckdb,config.path,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 postgresql,config.host,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 postgresql,config.port,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 postgresql,config.user,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 postgresql,config.password,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 postgresql,config.database,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 mysql,config.host,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 mysql,config.port,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 mysql,config.user,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 mysql,config.password,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 mysql,config.database,不列部署值,app/db/connections.py,app/api/schema.py → app/db/connections.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.host,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.port,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.user,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.password,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.database,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 clickhouse,config.secure,不列部署值,app/db/clickhouse_source.py,app/api/schema.py → app/db/clickhouse_source.py,已实现但缺少验证,docs/optimization/full-project-database.md,已实现安全连接分支，临时夹具主链通过不代表生产 TLS 证书链已验
+连接参数 trino,config.host,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 trino,config.port,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 trino,config.user,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 trino,config.password,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 trino,config.database,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 trino,config.secure,不列部署值,app/db/trino_source.py,app/api/schema.py → app/db/trino_source.py,已实现但缺少验证,docs/optimization/full-project-database.md,已实现安全连接分支，临时夹具主链通过不代表生产 TLS 证书链已验
+连接参数 starrocks,config.host,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 starrocks,config.port,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 starrocks,config.user,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 starrocks,config.password,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 starrocks,config.database,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现并通过验证,docs/optimization/full-project-database.md,已验证本地或临时数据库主连接链，具体网络、凭据及所有参数组合需按部署环境另验
+连接参数 starrocks,config.secure,不列部署值,app/db/starrocks_source.py,app/api/schema.py → app/db/starrocks_source.py,已实现但缺少验证,docs/optimization/full-project-database.md,已实现安全连接分支，临时夹具主链通过不代表生产 TLS 证书链已验
+连接参数 snowflake,config.host,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.port,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.account,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.user,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.password,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.database,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.schema,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.warehouse,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+连接参数 snowflake,config.role,不列部署值,app/db/snowflake_source.py,app/api/schema.py → app/db/snowflake_source.py,依赖外部环境，暂时无法验证,docs/optimization/full-project-database.md,离线范围和策略测试，缺少可用仓库、角色及账号
+未接入数据库,bigquery,方言声明,app/db/dialect_adapter.py,app/db/connections.py,尚未实现,docs/optimization/full-project-database.md,无连接器和配置入口，不能用于真实连接
+未接入数据库,redshift,方言声明,app/db/dialect_adapter.py,app/db/connections.py,尚未实现,docs/optimization/full-project-database.md,无连接器和配置入口，不能用于真实连接
+未接入数据库,databricks,方言声明,app/db/dialect_adapter.py,app/db/connections.py,尚未实现,docs/optimization/full-project-database.md,无连接器和配置入口，不能用于真实连接
+MCP 注册表,name,MCPServerConfig,app/models/mcp.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_fastmcp_client.py,未提供传输配置时由客户端生成 SSE 地址。对端实际在线状态另验
+MCP 注册表,server_type,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,部分实现,tests/test_api/test_mcp_catalog.py,注册表元数据。存在描述不能证明对应服务或工具可用
+MCP 注册表,transport,MCPServerConfig,app/models/mcp.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_fastmcp_client.py,未提供传输配置时由客户端生成 SSE 地址。对端实际在线状态另验
+MCP 注册表,host,MCPServerConfig,app/models/mcp.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_fastmcp_client.py,未提供传输配置时由客户端生成 SSE 地址。对端实际在线状态另验
+MCP 注册表,port,MCPServerConfig,app/models/mcp.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_fastmcp_client.py,未提供传输配置时由客户端生成 SSE 地址。对端实际在线状态另验
+MCP 注册表,tools,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,已实现并通过验证,tests/test_api/test_mcp_catalog.py,工具和资源清单、健康状态展示。内置工具另外检查实际依赖
+MCP 注册表,resources,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,已实现并通过验证,tests/test_api/test_mcp_catalog.py,工具和资源清单、健康状态展示。内置工具另外检查实际依赖
+MCP 注册表,status,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,已实现并通过验证,tests/test_api/test_mcp_catalog.py,工具和资源清单、健康状态展示。内置工具另外检查实际依赖
+MCP 注册表,registered_at,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,部分实现,tests/test_api/test_mcp_catalog.py,注册表元数据。存在描述不能证明对应服务或工具可用
+MCP 注册表,last_health_check,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,部分实现,tests/test_api/test_mcp_catalog.py,注册表元数据。存在描述不能证明对应服务或工具可用
+MCP 注册表,metadata,MCPServerConfig,app/models/mcp.py,app/mcp/registry.py,部分实现,tests/test_api/test_mcp_catalog.py,注册表元数据。存在描述不能证明对应服务或工具可用
+MCP 客户端传输,transport,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,url,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,headers,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,timeout,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,sse_read_timeout,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,command,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,args,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 客户端传输,env,MCPTransportConfig,app/mcp/transport.py,app/mcp/fastmcp_client.py,已实现并通过验证,tests/test_mcp/test_transport.py,客户端支持 SSE、stdio，需显式配置命令或地址。报头、环境和参数不列值
+MCP 独立工厂,name,create_nl2sql_server,app/mcp/fastmcp_server.py,app/mcp/fastmcp_server.py,已实现并通过验证,tests/test_mcp/test_fastmcp_server.py,工厂有独立形参。受信指标工具仅限明确授权的本地 stdio
+MCP 独立工厂,host,create_nl2sql_server,app/mcp/fastmcp_server.py,app/mcp/fastmcp_server.py,已实现并通过验证,tests/test_mcp/test_fastmcp_server.py,工厂有独立形参。受信指标工具仅限明确授权的本地 stdio
+MCP 独立工厂,port,create_nl2sql_server,app/mcp/fastmcp_server.py,app/mcp/fastmcp_server.py,已实现并通过验证,tests/test_mcp/test_fastmcp_server.py,工厂有独立形参。受信指标工具仅限明确授权的本地 stdio
+MCP 独立工厂,trust_local_metric_tools,create_nl2sql_server,app/mcp/fastmcp_server.py,app/mcp/fastmcp_server.py,已实现并通过验证,tests/test_mcp/test_fastmcp_server.py,工厂有独立形参。受信指标工具仅限明确授权的本地 stdio
+LLM 提供商对象,provider,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,api_key_env,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,models,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,base_url,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,rate_limit_rpm,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,api_key,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 提供商对象,isolated,ProviderConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_factory_settings.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,providers,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,default_model,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,fallback_chain,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,max_retries,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,timeout_seconds,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,max_concurrency,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,retry_backoff_seconds,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,cooldown_seconds,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+LLM 路由对象,max_output_tokens,RouterConfig,app/llm/router.py,app/llm/factory.py → app/llm/router.py,已实现并通过验证,tests/test_llm/test_router.py,代码构造和替身请求的离线路由。未启用真实付费模型，不代表设置页提供同名控件
+Agentic 扩展节点,session_db_path,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,session_ttl,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,func_tools,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,mcp_servers,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,permission_rules,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,default_permission,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,skills_dir,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,max_action_history,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,enable_auto_compaction,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,compaction_max_tokens,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,enable_streaming,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,尚未实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+Agentic 扩展节点,node_name,AgenticConfig,app/nodes/agentic.py,app/nodes/agentic.py,部分实现,tests/test_nodes/test_agentic_capabilities.py,独立节点的惰性组件。公共 Harness 另有运行器、限额与 SSE 事件，不能经此覆盖
+离线评估,tenant_id,CaptureSettings,app/evaluation/plan_capture.py,app/evaluation/plan_capture.py,已实现但缺少验证,app/evaluation/plan_capture.py,限制采集范围、预算及环境一致性，未连接外部评估目标
+离线评估,split,CaptureSettings,app/evaluation/plan_capture.py,app/evaluation/plan_capture.py,已实现但缺少验证,app/evaluation/plan_capture.py,限制采集范围、预算及环境一致性，未连接外部评估目标
+离线评估,configuration_sha256,CaptureSettings,app/evaluation/plan_capture.py,app/evaluation/plan_capture.py,已实现但缺少验证,app/evaluation/plan_capture.py,限制采集范围、预算及环境一致性，未连接外部评估目标
+离线评估,max_requests,CaptureSettings,app/evaluation/plan_capture.py,app/evaluation/plan_capture.py,已实现但缺少验证,app/evaluation/plan_capture.py,限制采集范围、预算及环境一致性，未连接外部评估目标
+离线评估,timeout_seconds,CaptureSettings,app/evaluation/plan_capture.py,app/evaluation/plan_capture.py,已实现但缺少验证,app/evaluation/plan_capture.py,限制采集范围、预算及环境一致性，未连接外部评估目标
+工厂连接选项,config.alias,内部传入,app/db/connections.py,app/api/schema.py,已实现并通过验证,tests/test_api/test_schema_api.py,REST 按顶层 alias 覆盖此值并生成 db_id，不接受客户端指定连接身份
+可变名称环境读取,<PROVIDER>_API_KEY,不列值,app/llm/factory.py,app/llm/router.py,依赖外部环境，暂时无法验证,tests/test_llm/test_factory_settings.py,依据系统提供商名称动态取值。租户隔离配置禁止此回退，需按提供商验证
+可变名称环境读取,<操作员令牌环境变量名>,不列值,app/evaluation/http_acceptance.py,app/evaluation/http_acceptance.py,已实现但缺少验证,app/evaluation/http_acceptance.py,按验收脚本参数在进程中取值，缺失时拒绝请求
+脚本环境读取,LITELLM_LOCAL_MODEL_COST_MAP,不列部署值,scripts/load_test.py,scripts/scale_workers.py,已实现但缺少验证,scripts/scale_load.py,离线验收脚本设置，LiteLLM 处理。非 Settings 或模型鉴权字段

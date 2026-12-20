@@ -1,0 +1,3808 @@
+{
+  "before": {
+    "load": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.06807019999541808,
+          "attempt_rps": 587.6286539879782,
+          "successful_rps": 587.6286539879782,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 1.6717700007575331,
+            "p50_ms": 1.5910500005702488,
+            "p95_ms": 2.1700250028516166,
+            "p99_ms": 2.3297110020939726
+          },
+          "success_latency": {
+            "mean_ms": 1.6717700007575331,
+            "p50_ms": 1.5910500005702488,
+            "p95_ms": 2.1700250028516166,
+            "p99_ms": 2.3297110020939726
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.06251220000558533,
+          "attempt_rps": 639.875096324015,
+          "successful_rps": 639.875096324015,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.761232499324251,
+            "p50_ms": 2.6389000049675815,
+            "p95_ms": 3.2816750026540777,
+            "p99_ms": 5.368393997559906
+          },
+          "success_latency": {
+            "mean_ms": 2.761232499324251,
+            "p50_ms": 2.6389000049675815,
+            "p95_ms": 3.2816750026540777,
+            "p99_ms": 5.368393997559906
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.10020690000237664,
+          "attempt_rps": 399.1741087594897,
+          "successful_rps": 399.1741087594897,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 11.417270000674762,
+            "p50_ms": 12.626650001038797,
+            "p95_ms": 15.085235000151439,
+            "p99_ms": 17.496545998874353
+          },
+          "success_latency": {
+            "mean_ms": 11.417270000674762,
+            "p50_ms": 12.626650001038797,
+            "p95_ms": 15.085235000151439,
+            "p99_ms": 17.496545998874353
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.07419590000063181,
+          "attempt_rps": 539.1133472288817,
+          "successful_rps": 539.1133472288817,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 16.42221999954927,
+            "p50_ms": 16.729999999370193,
+            "p95_ms": 23.452284997256356,
+            "p99_ms": 24.008790997904725
+          },
+          "success_latency": {
+            "mean_ms": 16.42221999954927,
+            "p50_ms": 16.729999999370193,
+            "p95_ms": 23.452284997256356,
+            "p99_ms": 24.008790997904725
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.3621863000007579,
+          "attempt_rps": 110.44040042352871,
+          "successful_rps": 110.44040042352871,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 9.01105250013643,
+            "p50_ms": 7.808199999999488,
+            "p95_ms": 14.025235001099645,
+            "p99_ms": 18.68365099886432
+          },
+          "success_latency": {
+            "mean_ms": 9.01105250013643,
+            "p50_ms": 7.808199999999488,
+            "p95_ms": 14.025235001099645,
+            "p99_ms": 18.68365099886432
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.3574859000000288,
+          "attempt_rps": 111.89252499188578,
+          "successful_rps": 111.89252499188578,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 17.6264749998154,
+            "p50_ms": 16.234149999945657,
+            "p95_ms": 30.015304994594768,
+            "p99_ms": 35.396257002139464
+          },
+          "success_latency": {
+            "mean_ms": 17.6264749998154,
+            "p50_ms": 16.234149999945657,
+            "p95_ms": 30.015304994594768,
+            "p99_ms": 35.396257002139464
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.30939930000022287,
+          "attempt_rps": 129.282774718531,
+          "successful_rps": 129.282774718531,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 37.607485000262386,
+            "p50_ms": 38.3125000007567,
+            "p95_ms": 44.85644999658689,
+            "p99_ms": 48.04932300176006
+          },
+          "success_latency": {
+            "mean_ms": 37.607485000262386,
+            "p50_ms": 38.3125000007567,
+            "p95_ms": 44.85644999658689,
+            "p99_ms": 48.04932300176006
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.07754749999730848,
+          "attempt_rps": 515.8128888924637,
+          "successful_rps": 103.16257777849272,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 13.941247499860765,
+            "p50_ms": 0.5468500021379441,
+            "p95_ms": 70.17915499927767,
+            "p99_ms": 73.02503899743897
+          },
+          "success_latency": {
+            "mean_ms": 67.5271124991923,
+            "p50_ms": 66.78064999869093,
+            "p95_ms": 73.05983499754802,
+            "p99_ms": 73.3034069983114
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "repeat2": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.08928820000437554,
+          "attempt_rps": 447.98752800526626,
+          "successful_rps": 447.98752800526626,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.1897049995459383,
+            "p50_ms": 2.217050001490861,
+            "p95_ms": 2.8947149985469873,
+            "p99_ms": 3.1087669981934596
+          },
+          "success_latency": {
+            "mean_ms": 2.1897049995459383,
+            "p50_ms": 2.217050001490861,
+            "p95_ms": 2.8947149985469873,
+            "p99_ms": 3.1087669981934596
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.09690840000257595,
+          "attempt_rps": 412.7609164833673,
+          "successful_rps": 412.7609164833673,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 4.257150000012189,
+            "p50_ms": 4.314849997172132,
+            "p95_ms": 5.358114993941854,
+            "p99_ms": 5.5952489979245
+          },
+          "success_latency": {
+            "mean_ms": 4.257150000012189,
+            "p50_ms": 4.314849997172132,
+            "p95_ms": 5.358114993941854,
+            "p99_ms": 5.5952489979245
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.10403930000029504,
+          "attempt_rps": 384.47009927870107,
+          "successful_rps": 384.47009927870107,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 11.876272500194318,
+            "p50_ms": 11.842650001199218,
+            "p95_ms": 15.267989998028497,
+            "p99_ms": 15.305763999858755
+          },
+          "success_latency": {
+            "mean_ms": 11.876272500194318,
+            "p50_ms": 11.842650001199218,
+            "p95_ms": 15.267989998028497,
+            "p99_ms": 15.305763999858755
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.09931160000269301,
+          "attempt_rps": 402.7726871676151,
+          "successful_rps": 402.7726871676151,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 21.86513000051491,
+            "p50_ms": 24.413399998593377,
+            "p95_ms": 26.20587500023248,
+            "p99_ms": 26.300188002642244
+          },
+          "success_latency": {
+            "mean_ms": 21.86513000051491,
+            "p50_ms": 24.413399998593377,
+            "p95_ms": 26.20587500023248,
+            "p99_ms": 26.300188002642244
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.4455219000010402,
+          "attempt_rps": 89.78234291043069,
+          "successful_rps": 89.78234291043069,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 11.077637499329285,
+            "p50_ms": 10.595500003546476,
+            "p95_ms": 13.930070004789739,
+            "p99_ms": 14.552406999282539
+          },
+          "success_latency": {
+            "mean_ms": 11.077637499329285,
+            "p50_ms": 10.595500003546476,
+            "p95_ms": 13.930070004789739,
+            "p99_ms": 14.552406999282539
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.4664730000004056,
+          "attempt_rps": 85.74987191105427,
+          "successful_rps": 85.74987191105427,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 23.118137499659497,
+            "p50_ms": 22.009699998307042,
+            "p95_ms": 36.65300499887962,
+            "p99_ms": 40.06597699888516
+          },
+          "success_latency": {
+            "mean_ms": 23.118137499659497,
+            "p50_ms": 22.009699998307042,
+            "p95_ms": 36.65300499887962,
+            "p99_ms": 40.06597699888516
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.4759370999963721,
+          "attempt_rps": 84.04471935536209,
+          "successful_rps": 84.04471935536209,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 57.77731499983929,
+            "p50_ms": 58.07334999917657,
+            "p95_ms": 72.91726000185008,
+            "p99_ms": 84.91372899763518
+          },
+          "success_latency": {
+            "mean_ms": 57.77731499983929,
+            "p50_ms": 58.07334999917657,
+            "p95_ms": 72.91726000185008,
+            "p99_ms": 84.91372899763518
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.10996890000387793,
+          "attempt_rps": 363.73920261628007,
+          "successful_rps": 72.74784052325602,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 19.674822500746814,
+            "p50_ms": 0.8031500001379754,
+            "p95_ms": 98.92449999788367,
+            "p99_ms": 103.01074300237815
+          },
+          "success_latency": {
+            "mean_ms": 95.31121250074648,
+            "p50_ms": 94.61670000018785,
+            "p95_ms": 103.05779500267818,
+            "p99_ms": 103.38715900477837
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "repeat3": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.11296939999738242,
+          "attempt_rps": 354.0781840120141,
+          "successful_rps": 354.0781840120141,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.7563974999793572,
+            "p50_ms": 2.740700001595542,
+            "p95_ms": 3.702740005974192,
+            "p99_ms": 3.950558996803011
+          },
+          "success_latency": {
+            "mean_ms": 2.7563974999793572,
+            "p50_ms": 2.740700001595542,
+            "p95_ms": 3.702740005974192,
+            "p99_ms": 3.950558996803011
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.09430399999837391,
+          "attempt_rps": 424.1601628848164,
+          "successful_rps": 424.1601628848164,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 4.119719999653171,
+            "p50_ms": 3.993599999375874,
+            "p95_ms": 5.363754999780212,
+            "p99_ms": 5.5543059990304755
+          },
+          "success_latency": {
+            "mean_ms": 4.119719999653171,
+            "p50_ms": 3.993599999375874,
+            "p95_ms": 5.363754999780212,
+            "p99_ms": 5.5543059990304755
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.09334030000172788,
+          "attempt_rps": 428.5394411552088,
+          "successful_rps": 428.5394411552088,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 10.705582499576849,
+            "p50_ms": 11.033499999030028,
+            "p95_ms": 13.580549999460345,
+            "p99_ms": 13.704590002962505
+          },
+          "success_latency": {
+            "mean_ms": 10.705582499576849,
+            "p50_ms": 11.033499999030028,
+            "p95_ms": 13.580549999460345,
+            "p99_ms": 13.704590002962505
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.08387619999848539,
+          "attempt_rps": 476.89332612495923,
+          "successful_rps": 476.89332612495923,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 18.58851999986655,
+            "p50_ms": 20.840900000621332,
+            "p95_ms": 24.293800001760246,
+            "p99_ms": 24.63904400348838
+          },
+          "success_latency": {
+            "mean_ms": 18.58851999986655,
+            "p50_ms": 20.840900000621332,
+            "p95_ms": 24.293800001760246,
+            "p99_ms": 24.63904400348838
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.4657576999961748,
+          "attempt_rps": 85.88156459963736,
+          "successful_rps": 85.88156459963736,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 11.592900000687223,
+            "p50_ms": 11.6280000002007,
+            "p95_ms": 14.280780000990486,
+            "p99_ms": 15.76249699908658
+          },
+          "success_latency": {
+            "mean_ms": 11.592900000687223,
+            "p50_ms": 11.6280000002007,
+            "p95_ms": 14.280780000990486,
+            "p99_ms": 15.76249699908658
+          },
+          "event_loop_lag_p95_ms": 0.17180000315420318,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.3897536000004038,
+          "attempt_rps": 102.62894300388388,
+          "successful_rps": 102.62894300388388,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 19.28387499974633,
+            "p50_ms": 18.6662999985856,
+            "p95_ms": 25.066835002871812,
+            "p99_ms": 31.475105003846686
+          },
+          "success_latency": {
+            "mean_ms": 19.28387499974633,
+            "p50_ms": 18.6662999985856,
+            "p95_ms": 25.066835002871812,
+            "p99_ms": 31.475105003846686
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.33685500000137836,
+          "attempt_rps": 118.74545427509263,
+          "successful_rps": 118.74545427509263,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 40.82800749965827,
+            "p50_ms": 39.401350000844104,
+            "p95_ms": 57.6267349999398,
+            "p99_ms": 61.60073400118563
+          },
+          "success_latency": {
+            "mean_ms": 40.82800749965827,
+            "p50_ms": 39.401350000844104,
+            "p95_ms": 57.6267349999398,
+            "p99_ms": 61.60073400118563
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.10509559999627527,
+          "attempt_rps": 380.60584840295553,
+          "successful_rps": 76.12116968059111,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 18.53559499977564,
+            "p50_ms": 0.5562999976973515,
+            "p95_ms": 95.1679200024955,
+            "p99_ms": 99.69703600057983
+          },
+          "success_latency": {
+            "mean_ms": 90.4757750004137,
+            "p50_ms": 90.91970000372385,
+            "p95_ms": 99.74694000047748,
+            "p99_ms": 100.09626799976104
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "resources": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.06800120000116294,
+          "attempt_rps": 588.2249136679342,
+          "successful_rps": 588.2249136679342,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 1.6600350001681363,
+            "p50_ms": 1.5575500001432374,
+            "p95_ms": 2.3591500012116735,
+            "p99_ms": 2.7815320010267897
+          },
+          "success_latency": {
+            "mean_ms": 1.6600350001681363,
+            "p50_ms": 1.5575500001432374,
+            "p95_ms": 2.3591500012116735,
+            "p99_ms": 2.7815320010267897
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 209580032,
+          "process_cpu_seconds": 0.0625,
+          "cpu_percent_one_core": 91.91014276061472
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.06532270000025164,
+          "attempt_rps": 612.3445601581979,
+          "successful_rps": 612.3445601581979,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.86034250020748,
+            "p50_ms": 2.764000000752276,
+            "p95_ms": 3.411370000321767,
+            "p99_ms": 3.7031949999800418
+          },
+          "success_latency": {
+            "mean_ms": 2.86034250020748,
+            "p50_ms": 2.764000000752276,
+            "p95_ms": 3.411370000321767,
+            "p99_ms": 3.7031949999800418
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 209694720,
+          "process_cpu_seconds": 0.078125,
+          "cpu_percent_one_core": 119.59854690589802
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.08893009999883361,
+          "attempt_rps": 449.7914654377385,
+          "successful_rps": 449.7914654377385,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 10.033825000573415,
+            "p50_ms": 9.967850000975886,
+            "p95_ms": 12.756489999446785,
+            "p99_ms": 12.996702999298577
+          },
+          "success_latency": {
+            "mean_ms": 10.033825000573415,
+            "p50_ms": 9.967850000975886,
+            "p95_ms": 12.756489999446785,
+            "p99_ms": 12.996702999298577
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 209825792,
+          "process_cpu_seconds": 0.078125,
+          "cpu_percent_one_core": 87.8498955933083
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.09136749999743188,
+          "attempt_rps": 437.79243167564294,
+          "successful_rps": 437.79243167564294,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 19.64984749956784,
+            "p50_ms": 20.479599996178877,
+            "p95_ms": 24.685605002741795,
+            "p99_ms": 25.204979004047345
+          },
+          "success_latency": {
+            "mean_ms": 19.64984749956784,
+            "p50_ms": 20.479599996178877,
+            "p95_ms": 24.685605002741795,
+            "p99_ms": 25.204979004047345
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 210055168,
+          "process_cpu_seconds": 0.078125,
+          "cpu_percent_one_core": 85.50633431164901
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.3614672999974573,
+          "attempt_rps": 110.66007907293793,
+          "successful_rps": 110.66007907293793,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 8.977807500014023,
+            "p50_ms": 8.713750004972098,
+            "p95_ms": 10.34110999680706,
+            "p99_ms": 11.252583999958006
+          },
+          "success_latency": {
+            "mean_ms": 8.977807500014023,
+            "p50_ms": 8.713750004972098,
+            "p95_ms": 10.34110999680706,
+            "p99_ms": 11.252583999958006
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 340168704,
+          "process_cpu_seconds": 0.375,
+          "cpu_percent_one_core": 103.7438241308793
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.3542213000037009,
+          "attempt_rps": 112.92375698350743,
+          "successful_rps": 112.92375698350743,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 17.503917499925592,
+            "p50_ms": 17.1237500035204,
+            "p95_ms": 22.88507500052219,
+            "p99_ms": 23.847871001198655
+          },
+          "success_latency": {
+            "mean_ms": 17.503917499925592,
+            "p50_ms": 17.1237500035204,
+            "p95_ms": 22.88507500052219,
+            "p99_ms": 23.847871001198655
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 324751360,
+          "process_cpu_seconds": 0.359375,
+          "cpu_percent_one_core": 101.45493791486997
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.40136160000110976,
+          "attempt_rps": 99.66075479041692,
+          "successful_rps": 99.66075479041692,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 48.159184999349236,
+            "p50_ms": 48.347699997975724,
+            "p95_ms": 59.17580499954056,
+            "p99_ms": 64.05666000071506
+          },
+          "success_latency": {
+            "mean_ms": 48.159184999349236,
+            "p50_ms": 48.347699997975724,
+            "p95_ms": 59.17580499954056,
+            "p99_ms": 64.05666000071506
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 325599232,
+          "process_cpu_seconds": 0.421875,
+          "cpu_percent_one_core": 105.11095231801784
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.09242970000195783,
+          "attempt_rps": 432.7613310348592,
+          "successful_rps": 86.55226620697185,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 16.240942500371602,
+            "p50_ms": 0.5511999988812022,
+            "p95_ms": 82.41162000667828,
+            "p99_ms": 86.064610002868
+          },
+          "success_latency": {
+            "mean_ms": 79.0131250023478,
+            "p50_ms": 78.26965000276687,
+            "p95_ms": 86.22065000272414,
+            "p99_ms": 87.31293000171718
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 325890048,
+          "process_cpu_seconds": 0.109375,
+          "cpu_percent_one_core": 118.3331764548443
+        }
+      ]
+    },
+    "quality": {
+      "dataset": "synthetic-smoke-v1",
+      "dataset_sha256": "076c9a7c4fa79b467beca9b7f3ede447c00e92344ab858bcc0de2cfd0103550a",
+      "python": "3.12.13",
+      "retrieval_mode": "real SQLite FTS5 BM25 only; synthetic lexical smoke set",
+      "k": 3,
+      "query_count": 7,
+      "document_count": 8,
+      "retrieval": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.38095238095238093,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "latency_ms": 0.3557285724257651
+      },
+      "details": [
+        {
+          "id": "q1",
+          "retrieved": [
+            "users"
+          ],
+          "latency_ms": 1.757099998940248,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q2",
+          "retrieved": [
+            "products"
+          ],
+          "latency_ms": 0.1351000028080307,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q3",
+          "retrieved": [
+            "refunds",
+            "orders"
+          ],
+          "latency_ms": 0.13520000356948003,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.6666666666666666,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q4",
+          "retrieved": [
+            "orders"
+          ],
+          "latency_ms": 0.051200004236306995,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q5",
+          "retrieved": [
+            "joins",
+            "users",
+            "orders"
+          ],
+          "latency_ms": 0.15140000323299319,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q6",
+          "retrieved": [
+            "payroll"
+          ],
+          "latency_ms": 0.10579999798210338,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q7",
+          "retrieved": [
+            "audit"
+          ],
+          "latency_ms": 0.1542999962111935,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        }
+      ],
+      "embedding_or_llm_cost_usd": 0,
+      "measurement_scope": "This tool calls no LLM/embedding; external SQL costs are reported only.",
+      "sql_model_metrics": null,
+      "limitations": "Not a business/semantic accuracy estimate. No reranker or real LLM run."
+    },
+    "schema-linking": {
+      "dataset": "schema-linking-boundary-v1",
+      "scope": "synthetic functional contract cases; injected RAG boundary fixtures, not semantic retrieval quality",
+      "dataset_sha256": "549b4882ff39ba81463f122da8e05dbbcccf5156cf6c2951490a631ca495346c",
+      "case_count": 12,
+      "passed": 12,
+      "details": [
+        {
+          "id": "direct-users",
+          "tables": [
+            "users",
+            "orders"
+          ],
+          "expected": [
+            "users",
+            "orders"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "users",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 5
+        },
+        {
+          "id": "direct-orders",
+          "tables": [
+            "orders",
+            "order_items",
+            "users"
+          ],
+          "expected": [
+            "orders",
+            "users",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "orders",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "two-seeds",
+          "tables": [
+            "users",
+            "products",
+            "order_items",
+            "orders",
+            "suppliers"
+          ],
+          "expected": [
+            "users",
+            "products",
+            "orders",
+            "order_items",
+            "suppliers"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "users",
+              "confidence": 0.8,
+              "candidates": null
+            },
+            {
+              "name": "id",
+              "table": "products",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 12
+        },
+        {
+          "id": "cycle",
+          "tables": [
+            "products",
+            "order_items",
+            "suppliers"
+          ],
+          "expected": [
+            "products",
+            "order_items",
+            "suppliers"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "products",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 7
+        },
+        {
+          "id": "disabled-fk",
+          "tables": [
+            "orders"
+          ],
+          "expected": [
+            "orders"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "orders",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 3
+        },
+        {
+          "id": "wrong-db",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "unknown-table",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "stale-column",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "empty-chinese-fallback",
+          "tables": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "expected": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "user_id",
+              "table": "orders",
+              "confidence": 1.0,
+              "all_tables": [
+                "orders"
+              ]
+            },
+            {
+              "name": "name",
+              "table": "users",
+              "confidence": 0.6,
+              "all_tables": []
+            }
+          ],
+          "warnings": [
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "error-chinese-fallback",
+          "tables": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "expected": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "user_id",
+              "table": "orders",
+              "confidence": 1.0,
+              "all_tables": [
+                "orders"
+              ]
+            },
+            {
+              "name": "name",
+              "table": "users",
+              "confidence": 0.6,
+              "all_tables": []
+            }
+          ],
+          "warnings": [
+            "SCHEMA_RAG_UNAVAILABLE: search failed; using keyword matching",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "keyword-no-rag",
+          "tables": [
+            "users",
+            "orders"
+          ],
+          "expected": [
+            "users",
+            "orders"
+          ],
+          "columns": [],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 5
+        },
+        {
+          "id": "table-level",
+          "tables": [
+            "audit"
+          ],
+          "expected": [
+            "audit"
+          ],
+          "columns": [],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 2
+        }
+      ],
+      "llm_or_embedding_calls": 0,
+      "limitations": "Functional boundary fixtures only; no semantic retrieval or SQL accuracy."
+    },
+    "sql-validation": {
+      "dataset": "sql-validation-boundary-v1",
+      "scope": "synthetic SQL validation decisions against real SQLite fixture; no NL2SQL model run",
+      "python": "3.12.13",
+      "sqlglot": "30.29.0",
+      "dataset_sha256": "d94b860b398190b4434034b6e0ba7f5d01582a8ddca6d2a5691a52d4d668cac9",
+      "case_count": 18,
+      "passed": 18,
+      "details": [
+        {
+          "id": "simple",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "cte",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "derived",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "output-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "shadowed-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "correlated",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "cte-column-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "star-derived",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "main-namespace",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "out-of-scope",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Column 'email' could not be resolved. Line: 1, Col: 12"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "ambiguous",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Column 'id' could not be resolved. Line: 1, Col: 9"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "missing-table",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Table 'ghosts' not found in schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "alias-masks-missing",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Table 'ghosts' not found in schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "wrong-namespace",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Qualified table namespace is not represented in source schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "derived-column-missing",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Unknown column: missing"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "unsafe-function",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Side-effect and external functions are forbidden"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        },
+        {
+          "id": "select-into",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Write operations, locks and side effects are forbidden"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        },
+        {
+          "id": "multiple",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Expected one SELECT query"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        }
+      ],
+      "model_accuracy": null,
+      "llm_or_embedding_calls": 0
+    },
+    "sql-contracts": {
+      "report_version": "sql-contract-evaluation-v1",
+      "profile": "synthetic-sqlite-model-v2",
+      "suite_sha256": "30e3007c1bb3569afd2fc3ee67e805568bc907c59001450661484cc6abc7b45a",
+      "predictions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "fixture_sha256": {
+        "base": "7520694551af33d9c3ffee047466416825470b8d506f0548822421e409eb7289",
+        "edge": "5bf91827224d611685b65e3bc955cef27977dfcd1903dc616c7aaf44df965efe",
+        "empty": "eb573968a9c5838fa80eae9534e673486f939cc92a9af9b0c5a3948127be523b"
+      },
+      "gold_self_check_count": 12,
+      "case_count": 4,
+      "prediction_count": 0,
+      "check_count": 12,
+      "execution_success_count": 0,
+      "contract_match_count": 0,
+      "robust_match_count": 0,
+      "robust_match_rate": 0.0,
+      "error_counts": {
+        "MISSING_PREDICTION": 12
+      },
+      "actual_cost_usd": null,
+      "details": [
+        {
+          "id": "v2_orders",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_orders",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_orders",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        }
+      ],
+      "measurement_scope": "Four predictions, three local datasets; not twelve model calls. Not comparable to v1 scores or a business accuracy estimate."
+    }
+  },
+  "after": {
+    "load": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.05743319999601226,
+          "attempt_rps": 696.4612802834824,
+          "successful_rps": 696.4612802834824,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 1.4091675002418924,
+            "p50_ms": 1.3532000011764467,
+            "p95_ms": 1.9228449938964332,
+            "p99_ms": 2.057084000480245
+          },
+          "success_latency": {
+            "mean_ms": 1.4091675002418924,
+            "p50_ms": 1.3532000011764467,
+            "p95_ms": 1.9228449938964332,
+            "p99_ms": 2.057084000480245
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.05206529999850318,
+          "attempt_rps": 768.2660044434576,
+          "successful_rps": 768.2660044434576,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.3078525002347305,
+            "p50_ms": 2.2666999975626823,
+            "p95_ms": 2.8640849985094974,
+            "p99_ms": 3.008371002797503
+          },
+          "success_latency": {
+            "mean_ms": 2.3078525002347305,
+            "p50_ms": 2.2666999975626823,
+            "p95_ms": 2.8640849985094974,
+            "p99_ms": 3.008371002797503
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.04811070000141626,
+          "attempt_rps": 831.4158804345499,
+          "successful_rps": 831.4158804345499,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 5.442044999836071,
+            "p50_ms": 5.684750001819339,
+            "p95_ms": 5.9041999960754765,
+            "p99_ms": 6.125394998671254
+          },
+          "success_latency": {
+            "mean_ms": 5.442044999836071,
+            "p50_ms": 5.684750001819339,
+            "p95_ms": 5.9041999960754765,
+            "p99_ms": 6.125394998671254
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.04740499999752501,
+          "attempt_rps": 843.7928488996599,
+          "successful_rps": 843.7928488996599,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 10.252732500339334,
+            "p50_ms": 11.357149996911176,
+            "p95_ms": 11.801290001312736,
+            "p99_ms": 11.843025002963259
+          },
+          "success_latency": {
+            "mean_ms": 10.252732500339334,
+            "p50_ms": 11.357149996911176,
+            "p95_ms": 11.801290001312736,
+            "p99_ms": 11.843025002963259
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.34904010000173,
+          "attempt_rps": 114.60001300653346,
+          "successful_rps": 114.60001300653346,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 8.687577500131738,
+            "p50_ms": 8.463649995974265,
+            "p95_ms": 11.211354998522438,
+            "p99_ms": 11.668845001913724
+          },
+          "success_latency": {
+            "mean_ms": 8.687577500131738,
+            "p50_ms": 8.463649995974265,
+            "p95_ms": 11.211354998522438,
+            "p99_ms": 11.668845001913724
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.3458647999941604,
+          "attempt_rps": 115.65212765414509,
+          "successful_rps": 115.65212765414509,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 17.09586000015406,
+            "p50_ms": 16.95310000286554,
+            "p95_ms": 21.23368500288052,
+            "p99_ms": 21.94805599465326
+          },
+          "success_latency": {
+            "mean_ms": 17.09586000015406,
+            "p50_ms": 16.95310000286554,
+            "p95_ms": 21.23368500288052,
+            "p99_ms": 21.94805599465326
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.4038377999968361,
+          "attempt_rps": 99.0496679615266,
+          "successful_rps": 99.0496679615266,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 48.49954750006873,
+            "p50_ms": 48.74940000081551,
+            "p95_ms": 57.6766449961724,
+            "p99_ms": 64.596381998781
+          },
+          "success_latency": {
+            "mean_ms": 48.49954750006873,
+            "p50_ms": 48.74940000081551,
+            "p95_ms": 57.6766449961724,
+            "p99_ms": 64.596381998781
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.12949939999816706,
+          "attempt_rps": 308.88173999698967,
+          "successful_rps": 61.77634799939793,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 23.71776499949192,
+            "p50_ms": 1.4791999965382274,
+            "p95_ms": 114.96903000515884,
+            "p99_ms": 119.17905999987852
+          },
+          "success_latency": {
+            "mean_ms": 112.3318375002782,
+            "p50_ms": 112.47979999825475,
+            "p95_ms": 119.19369999959599,
+            "p99_ms": 119.29617999761831
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "repeat2": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.06273089999740478,
+          "attempt_rps": 637.6442869726853,
+          "successful_rps": 637.6442869726853,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 1.5360725003120024,
+            "p50_ms": 1.4750000045751221,
+            "p95_ms": 2.309615004560328,
+            "p99_ms": 2.3500940013764193
+          },
+          "success_latency": {
+            "mean_ms": 1.5360725003120024,
+            "p50_ms": 1.4750000045751221,
+            "p95_ms": 2.309615004560328,
+            "p99_ms": 2.3500940013764193
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.06486459999723593,
+          "attempt_rps": 616.6691847587824,
+          "successful_rps": 616.6691847587824,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.874622499803081,
+            "p50_ms": 2.7651999989757314,
+            "p95_ms": 3.6877700003969944,
+            "p99_ms": 3.860203996664495
+          },
+          "success_latency": {
+            "mean_ms": 2.874622499803081,
+            "p50_ms": 2.7651999989757314,
+            "p95_ms": 3.6877700003969944,
+            "p99_ms": 3.860203996664495
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.07768770000257064,
+          "attempt_rps": 514.8820212038254,
+          "successful_rps": 514.8820212038254,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 8.732730000338051,
+            "p50_ms": 8.575550000387011,
+            "p95_ms": 10.86267499740643,
+            "p99_ms": 11.336142999643926
+          },
+          "success_latency": {
+            "mean_ms": 8.732730000338051,
+            "p50_ms": 8.575550000387011,
+            "p95_ms": 10.86267499740643,
+            "p99_ms": 11.336142999643926
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.10305140000127722,
+          "attempt_rps": 388.15581350184704,
+          "successful_rps": 388.15581350184704,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 21.91038750061125,
+            "p50_ms": 23.153100002673455,
+            "p95_ms": 29.194419997656947,
+            "p99_ms": 30.13783500115096
+          },
+          "success_latency": {
+            "mean_ms": 21.91038750061125,
+            "p50_ms": 23.153100002673455,
+            "p95_ms": 29.194419997656947,
+            "p99_ms": 30.13783500115096
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.4109472999989521,
+          "attempt_rps": 97.3360817800774,
+          "successful_rps": 97.3360817800774,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 10.215929999867512,
+            "p50_ms": 10.004299998399802,
+            "p95_ms": 12.248424998688275,
+            "p99_ms": 13.31890799687244
+          },
+          "success_latency": {
+            "mean_ms": 10.215929999867512,
+            "p50_ms": 10.004299998399802,
+            "p95_ms": 12.248424998688275,
+            "p99_ms": 13.31890799687244
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.37830740000208607,
+          "attempt_rps": 105.73411992411312,
+          "successful_rps": 105.73411992411312,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 18.765114999951038,
+            "p50_ms": 19.23929999975371,
+            "p95_ms": 22.422204998292727,
+            "p99_ms": 24.229861998319393
+          },
+          "success_latency": {
+            "mean_ms": 18.765114999951038,
+            "p50_ms": 19.23929999975371,
+            "p95_ms": 22.422204998292727,
+            "p99_ms": 24.229861998319393
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.35671279999951366,
+          "attempt_rps": 112.13502851609063,
+          "successful_rps": 112.13502851609063,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 43.123702500270156,
+            "p50_ms": 43.623250003292924,
+            "p95_ms": 53.59311999854981,
+            "p99_ms": 55.00467000325443
+          },
+          "success_latency": {
+            "mean_ms": 43.123702500270156,
+            "p50_ms": 43.623250003292924,
+            "p95_ms": 53.59311999854981,
+            "p99_ms": 55.00467000325443
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.12611530000140192,
+          "attempt_rps": 317.17008165984106,
+          "successful_rps": 63.43401633196821,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 22.818454999833193,
+            "p50_ms": 1.5393499998026527,
+            "p95_ms": 113.24358999481774,
+            "p99_ms": 114.60217500185536
+          },
+          "success_latency": {
+            "mean_ms": 108.09601250002743,
+            "p50_ms": 110.25439999866649,
+            "p95_ms": 114.68367500165186,
+            "p99_ms": 115.2541750002274
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "repeat3": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.055619600003410596,
+          "attempt_rps": 719.1709396965674,
+          "successful_rps": 719.1709396965674,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 1.3666774992088904,
+            "p50_ms": 1.3088500018056948,
+            "p95_ms": 1.6665749964886343,
+            "p99_ms": 1.7378459971223492
+          },
+          "success_latency": {
+            "mean_ms": 1.3666774992088904,
+            "p50_ms": 1.3088500018056948,
+            "p95_ms": 1.6665749964886343,
+            "p99_ms": 1.7378459971223492
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.05985149999469286,
+          "attempt_rps": 668.3207606082867,
+          "successful_rps": 668.3207606082867,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.652197499992326,
+            "p50_ms": 2.6274499941791873,
+            "p95_ms": 3.2214950002526166,
+            "p99_ms": 3.308137002895819
+          },
+          "success_latency": {
+            "mean_ms": 2.652197499992326,
+            "p50_ms": 2.6274499941791873,
+            "p95_ms": 3.2214950002526166,
+            "p99_ms": 3.308137002895819
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.0673698999962653,
+          "attempt_rps": 593.7369656510908,
+          "successful_rps": 593.7369656510908,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 7.679017500413465,
+            "p50_ms": 7.848749999538995,
+            "p95_ms": 8.874085002753418,
+            "p99_ms": 9.184593997488264
+          },
+          "success_latency": {
+            "mean_ms": 7.679017500413465,
+            "p50_ms": 7.848749999538995,
+            "p95_ms": 8.874085002753418,
+            "p99_ms": 9.184593997488264
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.07806610000261571,
+          "attempt_rps": 512.3862982608296,
+          "successful_rps": 512.3862982608296,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 17.19636750040081,
+            "p50_ms": 18.69954999710899,
+            "p95_ms": 22.433505005028564,
+            "p99_ms": 22.858086001579068
+          },
+          "success_latency": {
+            "mean_ms": 17.19636750040081,
+            "p50_ms": 18.69954999710899,
+            "p95_ms": 22.433505005028564,
+            "p99_ms": 22.858086001579068
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.36708329999964917,
+          "attempt_rps": 108.96709275534525,
+          "successful_rps": 108.96709275534525,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 9.125724999830709,
+            "p50_ms": 8.916599999793107,
+            "p95_ms": 10.882025000319118,
+            "p99_ms": 11.510041998772067
+          },
+          "success_latency": {
+            "mean_ms": 9.125724999830709,
+            "p50_ms": 8.916599999793107,
+            "p95_ms": 10.882025000319118,
+            "p99_ms": 11.510041998772067
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.33211100000335136,
+          "attempt_rps": 120.44165956441176,
+          "successful_rps": 120.44165956441176,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 16.444132499964326,
+            "p50_ms": 15.844749999814667,
+            "p95_ms": 20.477050001863972,
+            "p99_ms": 21.06274999991001
+          },
+          "success_latency": {
+            "mean_ms": 16.444132499964326,
+            "p50_ms": 15.844749999814667,
+            "p95_ms": 20.477050001863972,
+            "p99_ms": 21.06274999991001
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.39137680000567343,
+          "attempt_rps": 102.20329871218773,
+          "successful_rps": 102.20329871218773,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 47.20965750020696,
+            "p50_ms": 46.06565000358387,
+            "p95_ms": 57.881809999526006,
+            "p99_ms": 62.00735099744634
+          },
+          "success_latency": {
+            "mean_ms": 47.20965750020696,
+            "p50_ms": 46.06565000358387,
+            "p95_ms": 57.881809999526006,
+            "p99_ms": 62.00735099744634
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.15685510000184877,
+          "attempt_rps": 255.0124286652365,
+          "successful_rps": 51.0024857330473,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 29.533689999516355,
+            "p50_ms": 1.870199997938471,
+            "p95_ms": 141.901060001328,
+            "p99_ms": 142.93360899886466
+          },
+          "success_latency": {
+            "mean_ms": 139.5909249986289,
+            "p50_ms": 140.58599999771104,
+            "p95_ms": 142.94268499870668,
+            "p99_ms": 143.00621699760086
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": null,
+          "process_cpu_seconds": null,
+          "cpu_percent_one_core": null
+        }
+      ]
+    },
+    "resources": {
+      "environment": {
+        "python": "3.12.13",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "logical_cpus": 24,
+        "sqlite": "3.50.4",
+        "httpx": "0.28.1",
+        "transport": "in-process ASGI; lifespan not run",
+        "auth": "signed local JWT; single synthetic account state, no MySQL",
+        "database": "single factory-managed in-memory SQLite connection",
+        "rows": 1000,
+        "llm": "scripted fixed SQL; no external model calls",
+        "rag": "not initialized",
+        "query_capacity": 8,
+        "warmup_requests_per_scenario": 3,
+        "requests_per_level": 40
+      },
+      "runs": [
+        {
+          "scenario": "direct_sql",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.11707079999905545,
+          "attempt_rps": 341.67358555953086,
+          "successful_rps": 341.67358555953086,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 2.8602724998563644,
+            "p50_ms": 2.822799997375114,
+            "p95_ms": 3.843384998981491,
+            "p99_ms": 4.476340999535751
+          },
+          "success_latency": {
+            "mean_ms": 2.8602724998563644,
+            "p50_ms": 2.822799997375114,
+            "p95_ms": 3.843384998981491,
+            "p99_ms": 4.476340999535751
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 266756096,
+          "process_cpu_seconds": 0.109375,
+          "cpu_percent_one_core": 93.42637105143422
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.11092939999798546,
+          "attempt_rps": 360.58970841568083,
+          "successful_rps": 360.58970841568083,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 4.888242499873741,
+            "p50_ms": 4.966049997165101,
+            "p95_ms": 5.75421499706863,
+            "p99_ms": 6.000984001584584
+          },
+          "success_latency": {
+            "mean_ms": 4.888242499873741,
+            "p50_ms": 4.966049997165101,
+            "p95_ms": 5.75421499706863,
+            "p99_ms": 6.000984001584584
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 266760192,
+          "process_cpu_seconds": 0.109375,
+          "cpu_percent_one_core": 98.59874839491273
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.12241179999546148,
+          "attempt_rps": 326.7658836932635,
+          "successful_rps": 326.7658836932635,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 13.78975750067184,
+            "p50_ms": 14.396750000742031,
+            "p95_ms": 15.940945001784712,
+            "p99_ms": 16.252167999991798
+          },
+          "success_latency": {
+            "mean_ms": 13.78975750067184,
+            "p50_ms": 14.396750000742031,
+            "p95_ms": 15.940945001784712,
+            "p99_ms": 16.252167999991798
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 266891264,
+          "process_cpu_seconds": 0.125,
+          "cpu_percent_one_core": 102.11433865414486
+        },
+        {
+          "scenario": "direct_sql",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.12434009999560658,
+          "attempt_rps": 321.69830972802305,
+          "successful_rps": 321.69830972802305,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 27.68176249919634,
+            "p50_ms": 29.568750000180444,
+            "p95_ms": 36.425249996682396,
+            "p99_ms": 37.03714699964621
+          },
+          "success_latency": {
+            "mean_ms": 27.68176249919634,
+            "p50_ms": 29.568750000180444,
+            "p95_ms": 36.425249996682396,
+            "p99_ms": 37.03714699964621
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 266915840,
+          "process_cpu_seconds": 0.125,
+          "cpu_percent_one_core": 100.53072179000719
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 1,
+          "requests": 40,
+          "wall_seconds": 0.4351377000057255,
+          "attempt_rps": 91.92492399411424,
+          "successful_rps": 91.92492399411424,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 10.79858500033879,
+            "p50_ms": 10.601400001178263,
+            "p95_ms": 12.624819999473402,
+            "p99_ms": 13.506440998316975
+          },
+          "success_latency": {
+            "mean_ms": 10.79858500033879,
+            "p50_ms": 10.601400001178263,
+            "p95_ms": 12.624819999473402,
+            "p99_ms": 13.506440998316975
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 322281472,
+          "process_cpu_seconds": 0.5,
+          "cpu_percent_one_core": 114.90615499264281
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 2,
+          "requests": 40,
+          "wall_seconds": 0.465836199997284,
+          "attempt_rps": 85.86709233896639,
+          "successful_rps": 85.86709233896639,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 23.10991999875114,
+            "p50_ms": 21.820649999426678,
+            "p95_ms": 33.094799995888025,
+            "p99_ms": 42.220303998983574
+          },
+          "success_latency": {
+            "mean_ms": 23.10991999875114,
+            "p50_ms": 21.820649999426678,
+            "p95_ms": 33.094799995888025,
+            "p99_ms": 42.220303998983574
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 322732032,
+          "process_cpu_seconds": 0.453125,
+          "cpu_percent_one_core": 97.27131554023536
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 5,
+          "requests": 40,
+          "wall_seconds": 0.4394430999964243,
+          "attempt_rps": 91.02429870972027,
+          "successful_rps": 91.02429870972027,
+          "error_rate": 0.0,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "ok": 40
+          },
+          "all_latency": {
+            "mean_ms": 53.12867499960703,
+            "p50_ms": 52.74819999613101,
+            "p95_ms": 66.40014999793493,
+            "p99_ms": 70.22961600101553
+          },
+          "success_latency": {
+            "mean_ms": 53.12867499960703,
+            "p50_ms": 52.74819999613101,
+            "p95_ms": 66.40014999793493,
+            "p99_ms": 70.22961600101553
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 323375104,
+          "process_cpu_seconds": 0.4375,
+          "cpu_percent_one_core": 99.55782671375655
+        },
+        {
+          "scenario": "fixed_sql_pipeline",
+          "concurrency": 10,
+          "requests": 40,
+          "wall_seconds": 0.16504389999317937,
+          "attempt_rps": 242.3597600496174,
+          "successful_rps": 48.47195200992348,
+          "error_rate": 0.8,
+          "timeout_rate": 0.0,
+          "statuses": {
+            "http_503": 32,
+            "ok": 8
+          },
+          "all_latency": {
+            "mean_ms": 30.682087500099442,
+            "p50_ms": 2.041099996858975,
+            "p95_ms": 148.56496000393236,
+            "p99_ms": 153.29001299818628
+          },
+          "success_latency": {
+            "mean_ms": 145.3996999989613,
+            "p50_ms": 145.34089999870048,
+            "p95_ms": 153.29054499816266,
+            "p99_ms": 153.29426899799728
+          },
+          "event_loop_lag_p95_ms": 0.0,
+          "process_peak_rss_bytes": 323911680,
+          "process_cpu_seconds": 0.171875,
+          "cpu_percent_one_core": 104.13895939631996
+        }
+      ]
+    },
+    "quality": {
+      "dataset": "synthetic-smoke-v1",
+      "dataset_sha256": "076c9a7c4fa79b467beca9b7f3ede447c00e92344ab858bcc0de2cfd0103550a",
+      "python": "3.12.13",
+      "retrieval_mode": "real SQLite FTS5 BM25 only; synthetic lexical smoke set",
+      "k": 3,
+      "query_count": 7,
+      "document_count": 8,
+      "retrieval": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.38095238095238093,
+        "mrr_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "latency_ms": 0.1348142884255919
+      },
+      "details": [
+        {
+          "id": "q1",
+          "retrieved": [
+            "users"
+          ],
+          "latency_ms": 0.38530000165337697,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q2",
+          "retrieved": [
+            "products"
+          ],
+          "latency_ms": 0.1081000009435229,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q3",
+          "retrieved": [
+            "refunds",
+            "orders"
+          ],
+          "latency_ms": 0.12370000331429765,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.6666666666666666,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q4",
+          "retrieved": [
+            "orders"
+          ],
+          "latency_ms": 0.0453000029665418,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q5",
+          "retrieved": [
+            "joins",
+            "users",
+            "orders"
+          ],
+          "latency_ms": 0.12900000001536682,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q6",
+          "retrieved": [
+            "payroll"
+          ],
+          "latency_ms": 0.0771000050008297,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        },
+        {
+          "id": "q7",
+          "retrieved": [
+            "audit"
+          ],
+          "latency_ms": 0.07520000508520752,
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333333333333333,
+          "mrr_at_k": 1.0,
+          "ndcg_at_k": 1.0
+        }
+      ],
+      "embedding_or_llm_cost_usd": 0,
+      "measurement_scope": "This tool calls no LLM/embedding; external SQL costs are reported only.",
+      "sql_model_metrics": null,
+      "limitations": "Not a business/semantic accuracy estimate. No reranker or real LLM run."
+    },
+    "schema-linking": {
+      "dataset": "schema-linking-boundary-v1",
+      "scope": "synthetic functional contract cases; injected RAG boundary fixtures, not semantic retrieval quality",
+      "dataset_sha256": "549b4882ff39ba81463f122da8e05dbbcccf5156cf6c2951490a631ca495346c",
+      "case_count": 12,
+      "passed": 12,
+      "details": [
+        {
+          "id": "direct-users",
+          "tables": [
+            "users",
+            "orders"
+          ],
+          "expected": [
+            "users",
+            "orders"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "users",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 5
+        },
+        {
+          "id": "direct-orders",
+          "tables": [
+            "orders",
+            "order_items",
+            "users"
+          ],
+          "expected": [
+            "orders",
+            "users",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "orders",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "two-seeds",
+          "tables": [
+            "users",
+            "products",
+            "order_items",
+            "orders",
+            "suppliers"
+          ],
+          "expected": [
+            "users",
+            "products",
+            "orders",
+            "order_items",
+            "suppliers"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "users",
+              "confidence": 0.8,
+              "candidates": null
+            },
+            {
+              "name": "id",
+              "table": "products",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 12
+        },
+        {
+          "id": "cycle",
+          "tables": [
+            "products",
+            "order_items",
+            "suppliers"
+          ],
+          "expected": [
+            "products",
+            "order_items",
+            "suppliers"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "products",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 7
+        },
+        {
+          "id": "disabled-fk",
+          "tables": [
+            "orders"
+          ],
+          "expected": [
+            "orders"
+          ],
+          "columns": [
+            {
+              "name": "id",
+              "table": "orders",
+              "confidence": 0.8,
+              "candidates": null
+            }
+          ],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 3
+        },
+        {
+          "id": "wrong-db",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "unknown-table",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "stale-column",
+          "tables": [],
+          "expected": [],
+          "columns": [],
+          "warnings": [
+            "SCHEMA_RAG_HITS_REJECTED: ignored invalid database/namespace/table/column matches",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 0
+        },
+        {
+          "id": "empty-chinese-fallback",
+          "tables": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "expected": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "user_id",
+              "table": "orders",
+              "confidence": 1.0,
+              "all_tables": [
+                "orders"
+              ]
+            },
+            {
+              "name": "name",
+              "table": "users",
+              "confidence": 0.6,
+              "all_tables": []
+            }
+          ],
+          "warnings": [
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "error-chinese-fallback",
+          "tables": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "expected": [
+            "users",
+            "orders",
+            "order_items"
+          ],
+          "columns": [
+            {
+              "name": "user_id",
+              "table": "orders",
+              "confidence": 1.0,
+              "all_tables": [
+                "orders"
+              ]
+            },
+            {
+              "name": "name",
+              "table": "users",
+              "confidence": 0.6,
+              "all_tables": []
+            }
+          ],
+          "warnings": [
+            "SCHEMA_RAG_UNAVAILABLE: search failed; using keyword matching",
+            "SCHEMA_LINKING_FALLBACK: no retrieval matches; using keyword matching"
+          ],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 8
+        },
+        {
+          "id": "keyword-no-rag",
+          "tables": [
+            "users",
+            "orders"
+          ],
+          "expected": [
+            "users",
+            "orders"
+          ],
+          "columns": [],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 5
+        },
+        {
+          "id": "table-level",
+          "tables": [
+            "audit"
+          ],
+          "expected": [
+            "audit"
+          ],
+          "columns": [],
+          "warnings": [],
+          "checks": {
+            "table_set": true,
+            "columns_valid": true,
+            "only_source_tables": true,
+            "warning_visible": true
+          },
+          "passed": true,
+          "detailed_schema_columns": 2
+        }
+      ],
+      "llm_or_embedding_calls": 0,
+      "limitations": "Functional boundary fixtures only; no semantic retrieval or SQL accuracy."
+    },
+    "sql-validation": {
+      "dataset": "sql-validation-boundary-v1",
+      "scope": "synthetic SQL validation decisions against real SQLite fixture; no NL2SQL model run",
+      "python": "3.12.13",
+      "sqlglot": "30.29.0",
+      "dataset_sha256": "d94b860b398190b4434034b6e0ba7f5d01582a8ddca6d2a5691a52d4d668cac9",
+      "case_count": 18,
+      "passed": 18,
+      "details": [
+        {
+          "id": "simple",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "cte",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "derived",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "output-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "shadowed-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "correlated",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "cte-column-alias",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "star-derived",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "main-namespace",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": true,
+          "expected": true,
+          "syntax_errors": [],
+          "schema_errors": [],
+          "reference_execution_success": true,
+          "reference_error_code": null
+        },
+        {
+          "id": "out-of-scope",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Column 'email' could not be resolved. Line: 1, Col: 12"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "ambiguous",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Column 'id' could not be resolved. Line: 1, Col: 9"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "missing-table",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Table 'ghosts' not found in schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "alias-masks-missing",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Table 'ghosts' not found in schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "wrong-namespace",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Qualified table namespace is not represented in source schema"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "derived-column-missing",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [],
+          "schema_errors": [
+            "SCHEMA_ERROR: Unknown column: missing"
+          ],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_EXECUTION_ERROR"
+        },
+        {
+          "id": "unsafe-function",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Side-effect and external functions are forbidden"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        },
+        {
+          "id": "select-into",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Write operations, locks and side effects are forbidden"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        },
+        {
+          "id": "multiple",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "reference": true,
+            "policy_rejected": true
+          },
+          "validator_accepted": false,
+          "expected": false,
+          "syntax_errors": [
+            "READ_ONLY_ERROR: Expected one SELECT query"
+          ],
+          "schema_errors": [],
+          "reference_execution_success": false,
+          "reference_error_code": "SQL_POLICY_REJECTED"
+        }
+      ],
+      "model_accuracy": null,
+      "llm_or_embedding_calls": 0
+    },
+    "sql-contracts": {
+      "report_version": "sql-contract-evaluation-v1",
+      "profile": "synthetic-sqlite-model-v2",
+      "suite_sha256": "30e3007c1bb3569afd2fc3ee67e805568bc907c59001450661484cc6abc7b45a",
+      "predictions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "fixture_sha256": {
+        "base": "7520694551af33d9c3ffee047466416825470b8d506f0548822421e409eb7289",
+        "edge": "5bf91827224d611685b65e3bc955cef27977dfcd1903dc616c7aaf44df965efe",
+        "empty": "eb573968a9c5838fa80eae9534e673486f939cc92a9af9b0c5a3948127be523b"
+      },
+      "gold_self_check_count": 12,
+      "case_count": 4,
+      "prediction_count": 0,
+      "check_count": 12,
+      "execution_success_count": 0,
+      "contract_match_count": 0,
+      "robust_match_count": 0,
+      "robust_match_rate": 0.0,
+      "error_counts": {
+        "MISSING_PREDICTION": 12
+      },
+      "actual_cost_usd": null,
+      "details": [
+        {
+          "id": "v2_orders",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "base",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_orders",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "edge",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_orders",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_amount",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_users",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        },
+        {
+          "id": "v2_category",
+          "scenario": "empty",
+          "execution_success": false,
+          "contract_match": false,
+          "error_code": "MISSING_PREDICTION"
+        }
+      ],
+      "measurement_scope": "Four predictions, three local datasets; not twelve model calls. Not comparable to v1 scores or a business accuracy estimate."
+    }
+  },
+  "browser": [
+    {
+      "port": "18133",
+      "chars": 1343,
+      "fcp": 748,
+      "load": 1673,
+      "heap": 10859590
+    },
+    {
+      "port": "18134",
+      "chars": 653,
+      "fcp": 372,
+      "load": 426.29999999701977,
+      "heap": 14134631
+    },
+    {
+      "port": "18134",
+      "chars": 653,
+      "fcp": 36,
+      "load": 99.5,
+      "heap": 7551607
+    },
+    {
+      "port": "18133",
+      "chars": 1343,
+      "fcp": 40,
+      "load": 175.39999999850988,
+      "heap": 12448425
+    },
+    {
+      "port": "18133",
+      "chars": 1343,
+      "fcp": 36,
+      "load": 191,
+      "heap": 27410673
+    },
+    {
+      "port": "18134",
+      "chars": 653,
+      "fcp": 40,
+      "load": 120.10000000149012,
+      "heap": 24352251
+    },
+    {
+      "port": "18134",
+      "chars": 653,
+      "fcp": 36,
+      "load": 114.79999999701977,
+      "heap": 33790263
+    },
+    {
+      "port": "18133",
+      "chars": 1343,
+      "fcp": 40,
+      "load": 224.70000000298023,
+      "heap": 32189875
+    },
+    {
+      "port": "18133",
+      "chars": 1343,
+      "fcp": 56,
+      "load": 224.39999999850988,
+      "heap": 43103567
+    },
+    {
+      "port": "18134",
+      "chars": 653,
+      "fcp": 36,
+      "load": 116.89999999850988,
+      "heap": 7320183
+    }
+  ]
+}
