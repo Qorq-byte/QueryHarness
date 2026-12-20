@@ -110,6 +110,21 @@ class DomainManager:
         with open(path, encoding="utf-8") as fh:
             raw: dict[str, Any] = yaml.safe_load(fh) or {}
 
+        return self.from_mapping(raw)
+
+    def publish(self, domain: DomainConfig) -> None:
+        """Replace a committed domain without changing snapshots used by running queries."""
+        self._domains[domain.name] = domain
+
+    def remove(self, name: str) -> None:
+        """Forget a domain after its file has been removed."""
+        self._domains.pop(name, None)
+        if self._active == name:
+            self.clear_active()
+
+    @staticmethod
+    def from_mapping(raw: dict[str, Any]) -> DomainConfig:
+        """Parse a candidate snapshot with exactly the same rules as a reload."""
         # Glossary
         glossary: list[GlossaryTerm] = []
         for g in raw.get("glossary", []) or []:

@@ -5,13 +5,31 @@ Covers: list domains, create/update domain, glossary CRUD, rule CRUD, auto-detec
 
 from __future__ import annotations
 
-import contextlib
+import hashlib
+from pathlib import Path
 
 import pytest
 
-from app.api import create_app
-from app.api.domains import _domain_manager
+from app.api import create_app, domains
 from tests.api_client import authenticated_client
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _protect_domain_sources(isolated_api_domains):
+    """Only pytest's isolated YAML copies may be changed, including at teardown."""
+    source = Path("app/config/domains").resolve()
+    assert domains.DOMAINS_DIR.resolve() != source
+    assert domains._domain_manager._domain_dir == domains.DOMAINS_DIR
+
+    def manifest():
+        return {
+            path.name: hashlib.sha256(path.read_bytes()).digest()
+            for path in source.glob("*.yml")
+        }
+
+    before = manifest()
+    yield
+    assert manifest() == before
 
 
 @pytest.fixture
@@ -707,37 +725,3 @@ class TestDomainAPIEdgeCases:
             },
         )
         assert resp.status_code == 201
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# Cleanup — remove test YAML files created during testing
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-@pytest.fixture(autouse=True, scope="session")
-def _cleanup_test_files():
-    """Remove test domain YAML files after all tests complete."""
-    yield
-    import os
-    from pathlib import Path
-
-    domains_dir = Path("app/config/domains")
-    test_prefixes = (
-        "test_create_",
-        "test_update",
-        "test_dup",
-        "test_glossary",
-        "test_rules",
-        "test_integration",
-        "test_update_detect",
-        "test_full_term",
-        "test_full_rule",
-    )
-    for yaml_file in domains_dir.glob("*.yml"):
-        name = yaml_file.stem
-        if any(name.startswith(p) for p in test_prefixes):
-            with contextlib.suppress(OSError):
-                os.remove(yaml_file)
-
-    # Reload domain manager to clear test domains
-    _domain_manager.reload()
