@@ -49,6 +49,9 @@ def body(**overrides):
 
 async def test_aggregate_results_and_zero_llm_calls(metric_env, monkeypatch):
     client, router, _, database = metric_env
+    monkeypatch.setattr(
+        query, "get_default_router", lambda: pytest.fail("metric_query must not need a model")
+    )
     monkeypatch.setattr(_CONFIG_LOADER.load().constraints, "max_llm_calls_per_query", 0)
     response = client.post("/api/v1/query", json=body(execute=True, metric_dimensions=["region"]))
     assert response.status_code == 200, response.text

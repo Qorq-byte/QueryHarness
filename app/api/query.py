@@ -16,6 +16,7 @@ from collections.abc import AsyncGenerator, Callable, Coroutine
 from datetime import datetime
 from typing import Any, Literal
 
+from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi import Path as PathParam
 from fastapi.responses import StreamingResponse
@@ -28,18 +29,20 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from starlette.types import Send
 
+from app.api.sql_utils import SQLRequest, explain_sql
 from app.auth.tenant import DEFAULT_TENANT_ID, get_current_tenant_id
 from app.db.connections import ConnectionFactory
 from app.db.query_targets import resolve_query_targets
+from app.db.runtime import gate_locked
+from app.harness.direct_sql import DirectSQLPermissionError, execute_direct_read
 from app.harness.mysql_coordination import CoordinationUnavailableError
-from app.harness.session_keys import scoped_session_key
+from app.harness.session_keys import scoped_session_key, session_gate
 from app.harness.shared_query_runtime import current_shared_runtime, shared_query_scope
 from app.llm.factory import get_default_router
 from app.models.query import SQLCandidate
 from app.models.schema import SchemaSnapshot
-from app.nodes.base import NodeInput
-from app.nodes.execute_sql import ExecuteSQLNode
 from app.storage.shared_sessions import (
     SessionCapacityError,
     SessionConflictError,
@@ -430,7 +433,7 @@ async def submit_query(body: QueryRequest) -> QueryResponse:
     try:
         response = await asyncio.wait_for(
             run_query(
-                body, llm_router=get_default_router()
+                body, llm_router_factory=get_default_router
                 if get_current_tenant_id() == DEFAULT_TENANT_ID else None,
             ), settings.query_timeout_seconds,
         )
@@ -471,21 +474,8 @@ async def _execute_sql_direct(body: ExecuteRequest) -> dict[str, Any]:
 
     Only SELECT queries are allowed by default (read-only mode).
     """
-    warnings: list[str] = []
-
-    # Resolve database connection
-    db_id = body.database.strip() if body.database else ""
-
-    if db_id:
-        try:
-            ConnectionFactory.get(db_id)
-        except KeyError:
-            available = [c.db_id for c in ConnectionFactory.list_all()]
-            raise HTTPException(
-                status_code=404,
-                detail=f"Database '{db_id}' not found. Available: {available or 'none'}",
-            ) from None
-    else:
+    db_id = body.database.strip()
+    if not db_id:
         all_conns = ConnectionFactory.list_all()
         if not all_conns:
             raise HTTPException(
@@ -493,52 +483,43 @@ async def _execute_sql_direct(body: ExecuteRequest) -> dict[str, Any]:
                 detail="No database connected. Connect first via POST /api/v1/databases/connect",
             )
         db_id = all_conns[0].db_id
-        try:
-            ConnectionFactory.get(db_id)
-        except KeyError:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Auto-selected database '{db_id}' disappeared.",
-            ) from None
-
-    # Execute the SQL directly
-    exec_node = ExecuteSQLNode()
     try:
         conn = ConnectionFactory.get(db_id)
-        exec_output = await exec_node.execute(
-            NodeInput(
-                query_text=body.sql,
-                context={"sql": body.sql, "connection": conn, "db_id": db_id},
-                config={"max_rows": body.max_rows},
-            )
+        dialect = ConnectionFactory.get_info(db_id).db_type.value
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Database not found") from None
+    try:
+        exec_output = await execute_direct_read(
+            body.sql, connection=conn, db_id=db_id, max_rows=body.max_rows
         )
-    except Exception as e:
+    except DirectSQLPermissionError:
         raise HTTPException(
-            status_code=500,
-            detail=f"Execution error: {e}",
-        ) from e
+            status_code=403,
+            detail={"code": "SQL_PERMISSION_DENIED", "message": "SQL read permission denied"},
+        ) from None
+    except Exception:
+        raise HTTPException(status_code=500, detail="SQL execution failed") from None
 
     if exec_output.metadata.get("status") == "success":
         return {
             "status": "success",
             "database": db_id,
-            "dialect": body.dialect,
+            "dialect": dialect,
             "columns": exec_output.result.get("columns", []),
             "rows": exec_output.result.get("rows", []),
             "row_count": exec_output.result.get("row_count", 0),
             "truncated": exec_output.result.get("truncated", False),
             "elapsed": exec_output.result.get("elapsed", ""),
-            "warnings": exec_output.warnings if hasattr(exec_output, "warnings") else [],
+            "warnings": exec_output.metadata.get("warnings", []),
         }
-    else:
-        return {
-            "status": "error",
-            "database": db_id,
-            "errors": exec_output.errors
-            if hasattr(exec_output, "errors")
-            else ["Unknown execution error"],
-            "warnings": warnings,
-        }
+    return {
+        "status": "error",
+        "database": db_id,
+        "errors": ["SQL execution failed"]
+        if exec_output.metadata.get("status") == "execution_error"
+        else exec_output.errors or ["Unknown execution error"],
+        "warnings": exec_output.metadata.get("warnings", []),
+    }
 
 
 # ── Simplified query endpoint (legacy path) ───────────────────────────
@@ -556,11 +537,26 @@ async def generate_only(body: QueryRequest) -> QueryResponse:
     return await submit_query(body)
 
 
-# ── Streaming endpoint (SSE) ───────────────────────────────────────────
+class QueryStreamResponse(StreamingResponse):
+    """Own the iterator even when sending the frame after a yield fails."""
+
+    media_type = "text/event-stream"
+
+    async def stream_response(self, send: Send) -> None:
+        try:
+            await super().stream_response(send)
+        finally:
+            # ASGI 2.3 disconnects cancel the surrounding task group. ASGI 2.4
+            # send failures can leave an async generator suspended at yield.
+            # Closing it here ensures the producer is drained in both cases.
+            if isinstance(self.body_iterator, AsyncGenerator):
+                with CancelScope(shield=True):
+                    await self.body_iterator.aclose()
 
 
-@router.post("/query/stream")
+@router.post("/query/stream", response_class=QueryStreamResponse)
 async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
+    """Emit JSON event data over SSE, ending with a done or error event."""
     from fastapi.encoders import jsonable_encoder
 
     from app.workflow.query_service import run_query
@@ -569,6 +565,7 @@ async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
 
     async def event_stream() -> AsyncGenerator[str, None]:
         queue: asyncio.Queue[tuple[str, dict[str, Any]]] = asyncio.Queue(maxsize=64)
+        closing = False
 
         async def emit(event: QueryEventName, data: dict[str, Any]) -> None:
             await queue.put((event, data))
@@ -579,7 +576,7 @@ async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
 
                 result = await asyncio.wait_for(
                     run_query(
-                        body, emit, llm_router=get_default_router()
+                        body, emit, llm_router_factory=get_default_router
                         if get_current_tenant_id() == DEFAULT_TENANT_ID else None,
                     ),
                     settings.query_timeout_seconds,
@@ -592,8 +589,7 @@ async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
                     logger.exception("Query stream failed")
                 await queue.put(("error", dict(failure.payload())))
             finally:
-                current = asyncio.current_task()
-                if current is not None and not current.cancelling():
+                if not closing:
                     await queue.put(("_end", {}))
 
         task = asyncio.create_task(execute())
@@ -605,12 +601,13 @@ async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
                 encoded = json.dumps(jsonable_encoder(data), ensure_ascii=False)
                 yield f"event: {event}\ndata: {encoded}\n\n"
         finally:
+            closing = True
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            with CancelScope(shield=True):
+                await asyncio.gather(task, return_exceptions=True)
 
-    return StreamingResponse(
+    return QueryStreamResponse(
         event_stream(),
-        media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
@@ -623,62 +620,89 @@ async def submit_query_stream(body: QueryRequest) -> StreamingResponse:
 _SESSION_STORE: dict[str | bytes, dict[str, Any]] = {}
 
 
+def _check_version_capacity(session: dict[str, Any]) -> None:
+    from app.config.settings import settings
+
+    if len(session.get("versions", [])) >= settings.session_max_versions:
+        raise SessionConflictError("Session version capacity reached")
+
+
+def append_session_turn(session: dict[str, Any], turn: dict[str, Any]) -> None:
+    """Keep edited history complete when the next query produces a new turn."""
+    from app.config.settings import settings
+
+    versions = session.get("versions")
+    if versions:
+        _check_version_capacity(session)
+        number = len(versions) + 1
+        versions.append({
+            "version_number": number,
+            "sql_text": turn["sql"],
+            "source": "generated",
+            "parent_version": session.get("current_version"),
+            "created_at": turn["timestamp"],
+        })
+        session["current_version"] = number
+    session["turns"].append(turn)
+    del session["turns"][:-max(1, settings.session_max_turns)]
+    session["updated_at"] = turn["timestamp"]
+
+
+def _expired(session: dict[str, Any], now: datetime) -> bool:
+    from app.config.settings import settings
+
+    updated = session.get("updated_at") or session.get("created_at")
+    if not updated:
+        return False
+    stamp = datetime.fromisoformat(updated)
+    return now.timestamp() - stamp.timestamp() >= settings.session_ttl_seconds
+
+
 def _prune_sessions() -> None:
     from app.config.settings import settings
-    from app.db.runtime import discard_gate, gate
 
     now = datetime.now()
     for key, session in list(_SESSION_STORE.items()):
-        updated = session.get("updated_at", session.get("created_at"))
-        if (
-            updated
-            and (now - datetime.fromisoformat(updated)).total_seconds()
-            > settings.session_ttl_seconds
-            and not gate(("session", key)).locked()
-        ):
+        if _expired(session, now) and not gate_locked(("session", key)):
             _SESSION_STORE.pop(key, None)
-            discard_gate(("session", key))
     while len(_SESSION_STORE) >= max(1, settings.session_max_entries):
         evicted = next(
-            (
-                candidate
-                for candidate in _SESSION_STORE
-                if not gate(("session", candidate)).locked()
-            ),
+            (key for key in _SESSION_STORE if not gate_locked(("session", key))),
             None,
         )
         if evicted is None:
-            break
+            raise QueryCapacityError("All retained sessions are active")
         _SESSION_STORE.pop(evicted)
-        discard_gate(("session", evicted))
 
 
 def _get_or_create_session(session_id: str) -> dict[str, Any]:
     """Get or create an in-memory session record."""
     key = scoped_session_key(session_id)
-    if key not in _SESSION_STORE:
+    existing = _SESSION_STORE.get(key)
+    now = datetime.now()
+    if existing is not None and not _expired(existing, now):
+        return existing
+    if existing is None:
         _prune_sessions()
-        _SESSION_STORE[key] = {
-            "session_id": session_id,
-            "turns": [],
-            "created_at": datetime.now().isoformat(),
-            "updated_at": datetime.now().isoformat(),
-        }
-    session = _SESSION_STORE[key]
-    from app.config.settings import settings
-
-    if (
-        datetime.now() - datetime.fromisoformat(session["updated_at"])
-    ).total_seconds() > settings.session_ttl_seconds:
-        _SESSION_STORE.pop(key)
-        return _get_or_create_session(session_id)
-    return session
+    _SESSION_STORE[key] = {
+        "session_id": session_id,
+        "turns": [],
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+    }
+    return _SESSION_STORE[key]
 
 
 async def _read_session_snapshot(session_id: str) -> tuple[dict[str, Any] | None, str | None]:
     runtime = current_shared_runtime()
     if runtime is None:
-        return _SESSION_STORE.get(scoped_session_key(session_id)), None
+        key = scoped_session_key(session_id)
+        session = _SESSION_STORE.get(key)
+        if session is not None and _expired(session, datetime.now()):
+            if not gate_locked(("session", key)):
+                _SESSION_STORE.pop(key, None)
+            return None, None
+        return session, None
     if not runtime.ready:
         raise CoordinationUnavailableError("Shared session runtime is not ready")
     if runtime.verify_configuration is not None:
@@ -690,7 +714,9 @@ async def _read_session_snapshot(session_id: str) -> tuple[dict[str, Any] | None
 async def _load_query_session(session_id: str) -> tuple[dict[str, Any], str | None]:
     runtime = current_shared_runtime()
     if runtime is None:
-        return _get_or_create_session(session_id), None
+        local_session = _get_or_create_session(session_id)
+        _check_version_capacity(local_session)
+        return local_session, None
     session, revision = await _read_session_snapshot(session_id)
     if session is None:
         now = datetime.now().isoformat()
@@ -705,6 +731,7 @@ async def _load_query_session(session_id: str) -> tuple[dict[str, Any], str | No
     ):
         raise SessionStoreUnavailableError("Stored session history is invalid")
     session["turns"] = turns
+    _check_version_capacity(session)
     return session, revision
 
 
@@ -744,48 +771,36 @@ async def get_session_versions(session_id: str) -> dict[str, Any]:
     if session is None:
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found")
 
-    # Build version list: prefer explicit ``versions`` store (advanced
-    # version management — SPEC §4.7.2), fall back to turns as versions.
-    versions: list[dict[str, Any]]
-    if "versions" in session and session["versions"]:
-        versions = session["versions"]
-    else:
-        versions = [
-            {
-                "version_number": i + 1,
-                "sql_text": turn.get("sql", ""),
-                "source": "generated",
-                "created_at": turn.get("timestamp", ""),
-            }
-            for i, turn in enumerate(session.get("turns", []))
-        ]
+    versions = _version_history(session)
     return {"status": "ok", "session_id": session_id, "versions": versions, "total": len(versions)}
 
 
 # ── SPEC §4.7.2 — Advanced version management ──────────────────────
 
 
-def _ensure_versions_store(session: dict[str, Any]) -> list[dict[str, Any]]:
-    """Get or initialise the explicit ``versions`` list on a session.
+def _version_history(session: dict[str, Any]) -> list[dict[str, Any]]:
+    """Project turns until a branch or rollback needs a separate timeline."""
+    existing: list[dict[str, Any]] | None = session.get("versions")
+    if existing:
+        return existing
+    return [
+        {
+            "version_number": i + 1,
+            "sql_text": turn.get("sql", ""),
+            "source": "generated",
+            "parent_version": None,
+            "created_at": turn.get("timestamp", ""),
+        }
+        for i, turn in enumerate(session.get("turns", []))
+    ]
 
-    If the session only has ``turns`` (legacy), seed the versions list
-    from them so rollback/diff/branch have a baseline to work from.
-    """
-    if "versions" not in session or not session["versions"]:
-        session["versions"] = [
-            {
-                "version_number": i + 1,
-                "sql_text": turn.get("sql", ""),
-                "source": "generated",
-                "parent_version": None,
-                "created_at": turn.get("timestamp", "") or datetime.now().isoformat(),
-            }
-            for i, turn in enumerate(session.get("turns", []))
-        ]
-        if session["versions"]:
-            session["current_version"] = len(session["versions"])
-    resolved: list[dict[str, Any]] = session["versions"]
-    return resolved
+
+def _ensure_versions_store(session: dict[str, Any]) -> list[dict[str, Any]]:
+    versions = _version_history(session)
+    if not session.get("versions") and versions:
+        session["versions"] = versions
+        session["current_version"] = len(versions)
+    return versions
 
 
 def _find_version(versions: list[dict[str, Any]], version_number: int) -> dict[str, Any]:
@@ -801,7 +816,7 @@ def _find_version(versions: list[dict[str, Any]], version_number: int) -> dict[s
 
 @router.post("/sessions/{session_id}/versions/{version_number}/rollback")
 async def rollback_to_version(session_id: str, version_number: int) -> dict[str, Any]:
-    async with shared_query_scope(session_id):
+    async with shared_query_scope(session_id), session_gate(session_id):
         return await _rollback_to_version(session_id, version_number)
 
 
@@ -867,7 +882,7 @@ async def diff_versions(
     if session is None:
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found")
 
-    versions = _ensure_versions_store(session)
+    versions = _version_history(session)
     v1_data = _find_version(versions, v1)
     v2_data = _find_version(versions, v2)
 
@@ -887,7 +902,8 @@ async def diff_versions(
     unified_diff = "".join(diff_lines)
 
     # Structured diff (line-by-line)
-    matcher = difflib.SequenceMatcher(None, sql1.splitlines(), sql2.splitlines())
+    old_lines, new_lines = sql1.splitlines(), sql2.splitlines()
+    matcher = difflib.SequenceMatcher(None, old_lines, new_lines)
     structured: list[dict[str, Any]] = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
@@ -896,28 +912,18 @@ async def diff_versions(
                     {
                         "tag": "equal",
                         "old_line": k + 1,
-                        "new_line": k + 1,
-                        "content": sql1.splitlines()[k],
+                        "new_line": j1 + k - i1 + 1,
+                        "content": old_lines[k],
                     }
                 )
-        elif tag == "replace":
+        else:
             for k in range(i1, i2):
                 structured.append(
-                    {"tag": "removed", "old_line": k + 1, "content": sql1.splitlines()[k]}
+                    {"tag": "removed", "old_line": k + 1, "content": old_lines[k]}
                 )
             for k in range(j1, j2):
                 structured.append(
-                    {"tag": "added", "new_line": k + 1, "content": sql2.splitlines()[k]}
-                )
-        elif tag == "delete":
-            for k in range(i1, i2):
-                structured.append(
-                    {"tag": "removed", "old_line": k + 1, "content": sql1.splitlines()[k]}
-                )
-        elif tag == "insert":
-            for k in range(j1, j2):
-                structured.append(
-                    {"tag": "added", "new_line": k + 1, "content": sql2.splitlines()[k]}
+                    {"tag": "added", "new_line": k + 1, "content": new_lines[k]}
                 )
 
     # Compute similarity ratio
@@ -940,7 +946,7 @@ async def diff_versions(
 async def branch_from_version(
     session_id: str, version_number: int, body: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    async with shared_query_scope(session_id):
+    async with shared_query_scope(session_id), session_gate(session_id):
         return await _branch_from_version(session_id, version_number, body)
 
 
@@ -1005,12 +1011,9 @@ async def _branch_from_version(
 
 
 @router.post("/query/explain")
-async def explain_sql_alias(body: dict[str, Any]) -> dict[str, Any]:
+async def explain_sql_alias(body: SQLRequest) -> dict[str, Any]:
     """Alias for POST /sql/explain — matches SPEC §6.1 path."""
-    from app.api.sql_utils import SQLRequest, explain_sql
-
-    req = SQLRequest(sql=body.get("sql", ""), dialect=body.get("dialect", "ansi"))
-    return await explain_sql(req)
+    return await explain_sql(body)
 
 
 @router.post("/query/candidates")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import asdict, replace
 from datetime import datetime
@@ -17,12 +18,12 @@ from app.core.query_evidence import candidate_evidence, supplied_schema
 from app.core.sql_validator import SQLValidator
 from app.db.dialect_adapter import PRESET_DIALECTS
 from app.db.query_targets import resolve_query_targets
-from app.harness.config_loader import ConfigLoader
+from app.harness.config_loader import AgentConfig, ConfigLoader
 from app.harness.constraint import ConstraintEnforcer, ConstraintLimits
 from app.harness.events import NodeEvent, NodeEventStatus
 from app.harness.plan_loader import PlanLoader
 from app.harness.runner import WorkflowRunner
-from app.harness.session_keys import scoped_session_key
+from app.harness.session_keys import session_gate
 from app.harness.shared_query_runtime import current_tenant_release_snapshot, shared_query_scope
 from app.knowledge.metric_catalog import MetricSelection
 from app.llm.budget import active_budget
@@ -30,6 +31,7 @@ from app.llm.factory import get_default_router
 from app.llm.protocols import CompletionRouter
 from app.llm.usage import active_usage
 from app.models.domain import DomainConfig
+from app.models.query import SQLCandidate
 from app.models.schema import SchemaSnapshot
 from app.models.workflow import WorkflowPlan
 from app.workflow.contracts import (
@@ -48,6 +50,7 @@ from app.workflow.plan_runtime import (
     plan_stages,
     request_overrides,
     stage_for,
+    validate_executable_plan,
 )
 from app.workflow.query_audit import QueryAuditState, finish_audit
 from app.workflow.query_domain import resolve_query_domain
@@ -56,15 +59,31 @@ if TYPE_CHECKING:
     from app.knowledge.schema_retriever import SchemaRetriever
 
 _ROOT = Path(__file__).resolve().parents[1]
-_CONFIG_LOADER = ConfigLoader(str(_ROOT / "config/agent.yml"))
+
+
+def _agent_path() -> str:
+    from app.config.settings import settings
+
+    path = Path(settings.agent_config_path)
+    if path == Path("app/config/agent.yml"):
+        return str(_ROOT / "config/agent.yml")
+    return str(path.resolve())
+
+
+_CONFIG_LOADER = ConfigLoader(_agent_path())
 _PLAN_LOADER = PlanLoader(str(_ROOT / "workflow/plans"))
 _PLAN_MTIME = -1
 _PLAN_STAMPS: dict[tuple[int, str], int] = {}
 
 
+def get_query_agent_config() -> AgentConfig:
+    """Share hot-reloaded permissions and limits with direct SQL entry points."""
+    return _CONFIG_LOADER.load()
+
+
 def _request_plan() -> WorkflowPlan:
     global _PLAN_MTIME
-    stamp = (_ROOT / "workflow/plans/request_query.yml").stat().st_mtime_ns
+    stamp = _PLAN_LOADER.path_for("request_query").stat().st_mtime_ns
     if stamp != _PLAN_MTIME:
         plan = _PLAN_LOADER.reload("request_query")
         _PLAN_MTIME = stamp
@@ -76,9 +95,7 @@ def _plan_for(plan_id: str) -> WorkflowPlan:
     """Load *plan_id* with the same mtime-based refresh as request_query."""
     if plan_id == "request_query":
         return _request_plan()
-    path = _ROOT / "workflow/plans" / f"{plan_id}.yml"
-    if not path.exists():
-        raise QueryPlanError(f"未知工作流计划: {plan_id}")
+    path = _PLAN_LOADER.path_for(plan_id)
     key = (id(_PLAN_LOADER), plan_id)
     stamp = path.stat().st_mtime_ns
     if _PLAN_STAMPS.get(key) != stamp:
@@ -96,7 +113,9 @@ async def _resolve_plan(body: Any) -> tuple[WorkflowPlan, Any]:
     """
     from app.workflow.plan_selection import select_plan
 
-    requested = (getattr(body, "plan_id", "") or "request_query").strip()
+    requested = getattr(body, "plan_id", "") or "request_query"
+    if requested not in _PLAN_LOADER.list_available():
+        raise QueryPlanError(f"未知工作流计划: {requested}")
     decision = None
 
     if requested == "candidate_review" and (
@@ -124,7 +143,11 @@ async def _resolve_plan(body: Any) -> tuple[WorkflowPlan, Any]:
     if blocker:
         raise QueryPlanError(f"工作流计划 {plan_id} 当前不可执行：{blocker}")
 
-    plan = _plan_for(plan_id)
+    try:
+        plan = _plan_for(plan_id)
+        validate_executable_plan(plan)
+    except (OSError, ValueError) as exc:
+        raise QueryPlanError(f"工作流计划 {plan_id} 无效或不可用") from exc
 
     if plan_has_node(plan, "reflection") and not (
         body.execute and str(getattr(body, "database", "")).strip()
@@ -148,8 +171,13 @@ def describe_query_policy() -> dict[str, Any]:
     """
     from app.config.settings import settings
 
-    constraints = _CONFIG_LOADER.load().constraints
+    constraints = get_query_agent_config().constraints
     plan = _request_plan()
+    rows = min(constraints.max_result_rows, settings.max_result_rows)
+    timeout = min(constraints.statement_timeout_ms, settings.statement_timeout_ms)
+    for definition in plan.node_order:
+        if definition.node == "execute_sql":
+            rows, timeout = definition.config.execution_limits(rows, timeout)
 
     def entry(value: bool | int | float, source: str) -> dict[str, Any]:
         return {"value": value, "source": source}
@@ -177,12 +205,12 @@ def describe_query_policy() -> dict[str, Any]:
                 "min(request_query.failure_policy.max_retries, agent.yml max_node_retries)",
             ),
             "max_result_rows": entry(
-                max(1, min(constraints.max_result_rows, settings.max_result_rows)),
-                "max(1, min(agent.yml max_result_rows, Settings.max_result_rows)); per execution",
+                max(1, rows),
+                "min(agent.yml max_result_rows, Settings.max_result_rows, explicit plan max_rows)",
             ),
             "statement_timeout_ms": entry(
-                max(1, min(constraints.statement_timeout_ms, settings.statement_timeout_ms)),
-                "max(1, min(agent.yml statement_timeout_ms, Settings.statement_timeout_ms))",
+                max(1, timeout),
+                "min(agent.yml statement_timeout_ms, Settings.statement_timeout_ms, plan timeout)",
             ),
             "query_timeout_s": entry(
                 settings.query_timeout_seconds, "Settings.query_timeout_seconds; JSON/SSE deadline"
@@ -194,8 +222,8 @@ def describe_query_policy() -> dict[str, Any]:
         },
         "candidate_policy": "request.num_candidates; MCP nl_query requests one candidate",
         "direct_sql_scope": (
-            "Direct SQL uses ExecuteSQLNode read-only checks and Settings row/statement caps, "
-            "not this workflow's LLM/retry budget or HTTP query deadline"
+            "Direct SQL requires execute_read_query permission and ExecuteSQLNode checks. "
+            "Row and statement caps take the minimum of agent.yml, Settings and request limits."
         ),
         "snapshot_scope": "current process, read time; not in-flight requests or driver health",
     }
@@ -206,6 +234,7 @@ async def run_query(
     emit: QueryEventHandler | None = None,
     *,
     llm_router: CompletionRouter | None = None,
+    llm_router_factory: Callable[[], CompletionRouter] | None = None,
     schema_retriever: SchemaRetriever | None = None,
 ) -> dict[str, Any]:
     from app.config.settings import settings
@@ -225,8 +254,7 @@ async def run_query(
         domain = await resolve_query_domain(body.domain)
         if not body.session_id:
             body.session_id = f"s_{uuid.uuid4().hex[:16]}"
-        session_key = scoped_session_key(body.session_id)
-        async with shared_query_scope(body.session_id), gate(("session", session_key)):
+        async with shared_query_scope(body.session_id), session_gate(body.session_id):
             audit = QueryAuditState(
                 capture_candidate_digests=settings.llm_audit_candidate_digests,
             )
@@ -240,6 +268,7 @@ async def run_query(
                     body,
                     emit,
                     llm_router=llm_router,
+                    llm_router_factory=llm_router_factory,
                     audit=audit,
                     schema_retriever=schema_retriever,
                     plan=plan,
@@ -266,11 +295,11 @@ async def run_query(
             result["llm_audit"] = {"status": persistence, "query_id": audit.query_id}
             if persistence == "failed":
                 result.setdefault("warnings", []).append("LLM usage audit was not persisted")
-            _record_plan_use(body, plan, result, decision)
+            await _record_plan_use(body, plan, result, decision)
             return result
 
 
-def _record_plan_use(
+async def _record_plan_use(
     body: QueryInput, plan: WorkflowPlan, result: dict[str, Any], decision: Any
 ) -> None:
     """Feed plan history only when selection can use it; never fail a request."""
@@ -278,7 +307,8 @@ def _record_plan_use(
         return
     from app.workflow.plan_selection import record_decision
 
-    record_decision(
+    await asyncio.to_thread(
+        record_decision,
         body.nl_text,
         plan.id,
         domain=str(getattr(body, "domain", "") or ""),
@@ -291,6 +321,7 @@ async def _run_query(
     emit: QueryEventHandler | None = None,
     *,
     llm_router: CompletionRouter | None = None,
+    llm_router_factory: Callable[[], CompletionRouter] | None = None,
     audit: QueryAuditState,
     domain: DomainConfig | None,
     schema_retriever: SchemaRetriever | None = None,
@@ -299,7 +330,12 @@ async def _run_query(
     selected_metrics: MetricSelection | None = None,
 ) -> dict[str, Any]:
     """Execute the same pipeline for every protocol; emit only actual node events."""
-    from app.api.query import _commit_query_session, _detect_metadata_query, _load_query_session
+    from app.api.query import (
+        _commit_query_session,
+        _detect_metadata_query,
+        _load_query_session,
+        append_session_turn,
+    )
     from app.api.workflows import record_trace
     from app.storage.mysql_store import get_store
 
@@ -308,16 +344,21 @@ async def _run_query(
     session_id = body.session_id or f"s_{uuid.uuid4().hex[:16]}"
     warnings: list[str] = []
     errors: list[str] = []
-    if body.execute and not plan_has_node(plan, "validate_sql"):
+    has_execution = plan_has_node(plan, "execute_sql")
+    needs_model = any(
+        node.node in {"generate_sql", "candidate_review", "respond", "explain_plan"}
+        for node in plan.node_order
+    )
+    if body.execute and has_execution and not plan_has_node(plan, "validate_sql"):
         warnings.append(
             f"计划 {plan.id} 不包含校验节点；执行仍强制只读、行数上限与语句超时"
         )
-    config = _CONFIG_LOADER.load()
+    config = get_query_agent_config()
     limits = ConstraintEnforcer(ConstraintLimits(**asdict(config.constraints)))
     router = llm_router
-    if router is None and selected_metrics is None:
+    if router is None and needs_model:
         if get_current_tenant_id() == DEFAULT_TENANT_ID:
-            router = get_default_router()
+            router = (llm_router_factory or get_default_router)()
         else:
             from app.api.settings import resolve_tenant_query_router
 
@@ -329,13 +370,15 @@ async def _run_query(
     if retriever is None and selected_metrics is None:
         try:
             schema_rag = get_schema_rag()
-            retriever = SchemaRetriever(schema_rag)
+            retriever = SchemaRetriever(schema_rag, glossary=domain)
             provider = getattr(getattr(schema_rag, "_embedding", None), "provider", None)
             if type(provider).__name__ == "MockEmbeddingProvider":
                 warnings.append("MOCK embeddings: retrieval is not a semantic quality guarantee")
         except RuntimeError:
-            warnings.append("RAG unavailable; schema linking uses keyword matching")
-    if getattr(router, "mock_mode", False) and selected_metrics is None:
+            if domain is not None:
+                retriever = SchemaRetriever(None, glossary=domain)
+            warnings.append("RAG unavailable; schema linking uses local matching")
+    if getattr(router, "mock_mode", False) and needs_model:
         warnings.append("MOCK LLM: output is a test placeholder, not a verified database answer")
     if body.domain not in {"", "default"} and domain is None:
         warnings.append(f"Domain '{body.domain}' not found")
@@ -356,11 +399,9 @@ async def _run_query(
             warnings.append("学习规则存储不可读；本次未应用已审批规则")
         matched = learned_rule_registry.match(body.nl_text, learned)
         if matched:
-            # PromptBuilder filters by pattern against the question, so the
-            # matched rules keep their patterns.  SQLValidator filters by
-            # pattern against the SQL, so enforcement is scoped to queries the
-            # rule already matched and the pattern is cleared for that check.
-            prompt_rules = [*domain_rules, *matched]
+            # Match learned patterns once against the question. Domain rules
+            # retain their own filters. Only the matching rules reach this query.
+            prompt_rules = [*domain_rules, *(replace(rule, pattern="") for rule in matched)]
             scoped = [replace(rule, pattern="") for rule in matched if rule.enforce]
             validation_rules = [*domain_rules, *scoped]
             applied_rules = [
@@ -402,7 +443,7 @@ async def _run_query(
         except Exception as exc:
             # Reject malformed declarations instead of silently inventing a replacement.
             raise ValueError("用户提供的表结构无法解析，请检查 CREATE TABLE 声明") from exc
-    if not schemas:
+    if not schemas and needs_model:
         warnings.append("No connected schema; generated SQL is not an executed database answer")
     source = "database" if schemas else ("user_schema" if ddl or notes else "inferred")
     source_note = (
@@ -412,13 +453,10 @@ async def _run_query(
     )
     session, session_revision = await _load_query_session(session_id)
     history = [{"nl_input": t["nl_input"], "sql": t["sql"]} for t in session["turns"][-8:]]
-    all_candidates = []
+    all_candidates: list[SQLCandidate] = []
     linked_tables: list[str] = []
     linked_columns: list[dict[str, Any]] = []
-    primary_validation = None
-    execution = None
-    sqr = None
-    last_context: dict[str, Any] = {}
+    primary_context: dict[str, Any] = {}
     traces = []
     statuses = []
     actual_nodes: list[str] = []
@@ -448,7 +486,6 @@ async def _run_query(
             if selected_metrics is not None and (preset := PRESET_DIALECTS.get(dialect)):
                 # Metric SQL is built and parsed with SQLGlot's dialect name.
                 dialect = preset.dialect
-            execution_error = ""
             metadata = (
                 _detect_metadata_query(body.nl_text, {db_id: (schema, db_name, dialect)})
                 if schema and db_id and plan_has_node(plan, "generate_sql")
@@ -468,6 +505,7 @@ async def _run_query(
                 db_name=db_name,
                 prepared=metadata,
                 notes=notes,
+                domain_name=domain.name if domain else body.domain,
             )
             for node_name in registry.list_all():
                 node = registry.get(node_name)
@@ -486,15 +524,9 @@ async def _run_query(
             async def on_node_event(
                 status: NodeEventStatus, data: NodeEvent, target_db_id: str = db_id
             ) -> None:
-                nonlocal execution_error
                 node_name = data["node"]
                 stage = stage_for(node_name)
                 output = data.get("output")
-                if (
-                    node_name == "execute_sql" and output and output.errors
-                    and output.metadata.get("status") == "execution_error"
-                ):
-                    execution_error = "; ".join(output.errors)
                 await publish(
                     "stage",
                     {
@@ -555,9 +587,8 @@ async def _run_query(
                 business_rules=validation_rules,
             )
             context = result.context
-            last_context = context
             statuses.append(result.status)
-            sqr = context.get("sqr") or sqr
+            sqr = context.get("sqr")
             if result.trace:
                 traces.append(result.trace.workflow_id)
                 if result.trace.persistence_error:
@@ -575,17 +606,17 @@ async def _run_query(
                 if warning not in warnings:
                     warnings.append(warning)
             candidates = context.get("candidates", [])
+            # Pick one target for every primary field. A later target may succeed
+            # while the first SQL remains invalid, so never fill them independently.
+            if len(statuses) == 1 or (not all_candidates and candidates):
+                primary_context = context
             report = context.get("validation_report")
             for candidate in candidates:
                 candidate.db_id = db_id
             if candidates and report:
                 candidates[0].validation = asdict(report)
-                if primary_validation is None:
-                    primary_validation = asdict(report)
             if candidates and context.get("last_execution") is not None:
                 candidates[0].execution = context["last_execution"]
-                if execution is None:
-                    execution = context["last_execution"]
             basis = (
                 "cached_schema" if schema and schema.from_cache else "live_schema"
             ) if db_id else source
@@ -600,21 +631,24 @@ async def _run_query(
                     candidate, None if metadata else schema, basis,
                     validation_rules, notes=notes,
                     ambiguities=[a.description for a in sqr.ambiguities] if sqr else [],
-                    execution_error=execution_error if index == 0 else "",
+                    execution_error=context.get("execution_error", "") if index == 0 else "",
                 )
             all_candidates.extend(candidates)
     finally:
         audit.llm_calls = limits.llm_calls_used
         active_budget.reset(budget_token)
         active_usage.reset(usage_token)
-    if body.execute and not schemas:
+    if body.execute and has_execution and not schemas:
         warnings.append("无可用数据库，仅生成 SQL；未执行，未经真实数据库验证")
     status = (
         "completed"
         if statuses and all(s == "completed" for s in statuses) and not errors
         else "failed"
     )
-    primary_sql = all_candidates[0].sql_text if all_candidates else None
+    primary = all_candidates[0] if all_candidates else None
+    primary_sql = primary.sql_text if primary else None
+    execution = primary.execution if primary else None
+    sqr = primary_context.get("sqr")
     response = {
         "query_id": query_id,
         "session_id": session_id,
@@ -629,11 +663,11 @@ async def _run_query(
         "confidence": 0.0,
         "candidates": [asdict(c) for c in all_candidates],
         "primary_sql": primary_sql,
-        "validation": primary_validation,
+        "validation": primary.validation if primary else None,
         "execution": execution,
         "linked_tables": list(dict.fromkeys(linked_tables)),
         "linked_columns": linked_columns,
-        "plan_output": plan_output(plan, last_context),
+        "plan_output": plan_output(plan, primary_context),
         "applied_rules": applied_rules,
         "warnings": warnings,
         "errors": errors,
@@ -650,11 +684,7 @@ async def _run_query(
         "status": status,
         "timestamp": datetime.now().isoformat(),
     }
-    from app.config.settings import settings
-
-    session["turns"].append(turn)
-    session["turns"][:] = session["turns"][-max(1, settings.session_max_turns) :]
-    session["updated_at"] = turn["timestamp"]
+    append_session_turn(session, turn)
     await _commit_query_session(session_id, session, session_revision)
     store = get_store()
     if store is not None:
