@@ -22,23 +22,24 @@ Simplified Chinese, Traditional Chinese and Japanese mirrors. Keep section order
 one-to-one, and edit all four in the same commit when setup, support scope, request semantics or limits
 change. Do not concatenate languages into one page — the language links are the switch.
 
-Keep the READMEs navigable and push detail into `docs/usage.md`, `docs/architecture.md` and
-`docs/support-matrix.md` rather than growing all four pages. Keep statements tied to current code or
-linked acceptance reports, and distinguish synthetic measurements from production guarantees.
+Keep each README focused on the workspace, local setup and a first query. Update the matching
+[setup guide](docs/guides/setup.md) and its translations for configuration, API examples and
+troubleshooting. Keep shared references in `docs/usage.md`, `docs/architecture.md` and
+`docs/support-matrix.md`. Tie claims to current code or linked acceptance reports.
 
 For the runtime illustration, edit the labels in `scripts/render_runtime_flow.py` and run
 `python scripts/render_runtime_flow.py`. It rewrites `assets/runtime-flow.svg` (animated) and
 `assets/runtime-flow-static.svg` from the standard library alone — no Pillow, no network — and exits
 non-zero if a label overflows its card. Keep the one-page layout: a boot line, the entry/admission
-row, the plan bar, the five nodes and the response card. Then update `docs/runtime-flow.md` and the
-caption in all four READMEs. Check labels, arrows, the `<desc>` accessibility text and every language
-link before submitting.
+row, the plan bar, the five nodes and the response card. Update the [illustrated workflow](docs/runtime-flow.md)
+and check its labels, arrows and `<desc>` accessibility text before submitting.
 
 Documentation PRs should include a short description, checked relative links and a rendered preview
-where useful. Run `python scripts/check_readmes.py` before submitting: it compares the four README
-section lists, resolves local links and anchors, rejects a duplicated English page, and verifies that
-the static diagram contains no animation. Run code gates when changing executable tooling; never
-upload `.env`, private SQL, traces, provider responses or credentials as examples.
+where useful. Run `python scripts/check_readmes.py` before submitting. It compares section counts
+and relative links across the four READMEs and their setup guides, checks anchors and language
+switches, runs the SQLite examples and verifies the static diagram. Run the code checks when
+changing executable tooling. Keep credentials, private SQL, traces, provider responses and `.env`
+out of examples.
 
 
 ## Before you start
