@@ -48,6 +48,21 @@ async function check() {
       fs.writeFileSync(path.join(fixture, `${page}.html`), source);
     }
     await assert.rejects(buildFrontend({ sourceDirectory: fixture }), /Expected identifier/);
+    const rename = fs.renameSync;
+    let interrupted = false;
+    try {
+      fs.renameSync = (from, to) => {
+        if (path.basename(from) === 'next' && to === output) {
+          interrupted = true;
+          throw new Error('Synthetic publication failure');
+        }
+        return rename(from, to);
+      };
+      await assert.rejects(buildFrontend(), /Synthetic publication failure/);
+      assert(interrupted);
+    } finally {
+      fs.renameSync = rename;
+    }
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8')), first);
     for (const [filename, info] of Object.entries(first)) {
       assert.equal(hash(fs.readFileSync(path.join(output, filename))), info.sha256);

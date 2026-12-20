@@ -15,12 +15,17 @@ async function buildFrontend({ sourceDirectory = path.join(ROOT, 'frontend_desig
   // Complete all compilation in memory before replacing an existing build.
   const files = new Map();
   const sources = PAGES.map(name => fs.readFileSync(path.join(sourceDirectory, `${name}.html`), 'utf8'));
+  const workspaceRoot = path.join(ROOT, 'frontend_design', 'workspace');
+  const components = fs.readdirSync(workspaceRoot).filter(name => name.endsWith('.jsx'))
+    .sort().map(name => ({ raw: fs.readFileSync(path.join(workspaceRoot, name), 'utf8'), extension: 'jsx' }));
   const css = (await postcss([tailwind({
-    content: sources.map(raw => ({ raw, extension: 'html' })),
+    content: sources.map(raw => ({ raw, extension: 'html' })).concat(components),
   })]).process('@tailwind base;\n@tailwind components;\n@tailwind utilities;', { from: undefined })).css;
   const cssName = `assets/utilities-${digest(css).slice(0, 16)}.css`;
   files.set(cssName, Buffer.from(css));
   files.set('assets/default-avatar.svg', fs.readFileSync(path.join(ROOT, 'frontend_design/default-avatar.svg')));
+
+  files.set('assets/queryharness.svg', fs.readFileSync(path.join(ROOT, 'frontend_design/queryharness.svg')));
 
   for (const [index, name] of PAGES.entries()) {
     const code = [];
@@ -36,15 +41,12 @@ async function buildFrontend({ sourceDirectory = path.join(ROOT, 'frontend_desig
 
     let imports = '';
     if (name === 'landing_page') {
-      imports += "import * as ThreeRuntime from 'three'; window.THREE = ThreeRuntime;\n";
+      imports += "import * as THREE from 'three';\n";
     } else {
       imports += "import React from 'react'; import ReactDOM from 'react-dom/client';\n";
-      if (name === 'workspace') {
-        imports += "import * as MotionRuntime from 'framer-motion'; window.FramerMotion = MotionRuntime;\n";
-      }
     }
-    const weights = name === 'form' ? [400, 500, 600, 700, 800, 900] : [300, 400, 500, 600, 700, 800, 900];
-    const font = name === 'form' ? 'archivo' : 'barlow';
+    const weights = [400, 500, 600, 700];
+    const font = 'barlow';
     for (const weight of weights) imports += `import '@fontsource/${font}/latin-${weight}.css';\n`;
     if (name !== 'form') {
       for (const weight of [400, 500]) imports += `import '@fontsource/jetbrains-mono/latin-${weight}.css';\n`;
@@ -73,8 +75,8 @@ async function buildFrontend({ sourceDirectory = path.join(ROOT, 'frontend_desig
     files.set(`${name}.html`, Buffer.from(html));
   }
 
-  const packages = ['react', 'react-dom', 'framer-motion', 'three',
-    '@fontsource/barlow', '@fontsource/archivo', '@fontsource/jetbrains-mono', 'scheduler', 'tslib'];
+  const packages = ['react', 'react-dom', 'three',
+    '@fontsource/barlow', '@fontsource/jetbrains-mono', 'scheduler'];
   let licenses = '';
   for (const pkg of packages) {
     const directory = path.join(ROOT, 'node_modules', pkg);
@@ -89,16 +91,34 @@ async function buildFrontend({ sourceDirectory = path.join(ROOT, 'frontend_desig
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
   if (path.dirname(OUTPUT) !== ROOT || path.basename(OUTPUT) !== 'frontend_dist') throw new Error('Unsafe output directory');
   if (fs.existsSync(OUTPUT) && fs.lstatSync(OUTPUT).isSymbolicLink()) throw new Error('Refusing symlink output directory');
-  fs.rmSync(OUTPUT, { recursive: true, force: true });
-  for (const [file, data] of files) {
-    const dest = path.join(OUTPUT, file);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (file === 'manifest.json') {
-      fs.writeFileSync(dest + '.tmp', data);
-      fs.renameSync(dest + '.tmp', dest);
-    } else {
-      fs.writeFileSync(dest, data);
+  // Write everything on the same volume before replacing the served directory.
+  const stage = fs.mkdtempSync(path.join(ROOT, '.verify_tmp_frontend-'));
+  const next = path.join(stage, 'next');
+  const previous = path.join(stage, 'previous');
+  let published = false;
+  try {
+    for (const [file, data] of files) {
+      const dest = path.resolve(next, file);
+      if (!dest.startsWith(next + path.sep)) throw new Error('Build output escaped staging');
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, data, { flag: 'wx' });
     }
+    if (fs.existsSync(OUTPUT)) fs.renameSync(OUTPUT, previous);
+    try {
+      fs.renameSync(next, OUTPUT);
+      published = true;
+    } catch (error) {
+      if (fs.existsSync(previous)) fs.renameSync(previous, OUTPUT);
+      throw error;
+    }
+  } finally {
+    // Retain the backup if the OS prevented both publication and rollback.
+    if (path.dirname(stage) !== ROOT || !path.basename(stage).startsWith('.verify_tmp_frontend-')) {
+      throw new Error('Unsafe build staging directory');
+    }
+    if (!fs.existsSync(previous) || published) {
+      fs.rmSync(stage, { recursive: true, force: true });
+    } else console.error('Previous build retained at', previous);
   }
   console.log(`Built ${PAGES.length} pages, ${files.size} files, ${[...files.values()].reduce((sum, data) => sum + data.length, 0)} bytes`);
   return manifest;

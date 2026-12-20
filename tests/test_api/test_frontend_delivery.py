@@ -65,3 +65,28 @@ def test_real_app_mounts_frontend_but_preserves_api_when_unbuilt(tmp_path, monke
     assert client.get("/").status_code == 503
     assert client.get("/health").status_code == 200
     assert client.get("/api/v1/databases").status_code == 401
+
+
+@pytest.mark.parametrize("filename", [
+    "workspace-ABC123DE.js", "utilities-b99023babce5adb8.css",
+    "barlow-latin-600-normal-APFZWJSU.woff2",
+])
+def test_content_addressed_assets_cache_only_immutable_files(tmp_path, filename):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / filename).write_bytes(b"fixture")
+    (assets / "default-avatar.svg").write_text("<svg/>", encoding="utf-8")
+    app = FastAPI()
+    register_frontend(app, tmp_path)
+    client = TestClient(app)
+    url = "/assets/" + filename
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    check = client.get(url, headers={"If-None-Match": response.headers["etag"]})
+    assert check.status_code == 304 and "immutable" in check.headers["cache-control"]
+    assert client.get("/assets/default-avatar.svg").headers["cache-control"] == "no-cache"
+    missing = client.get("/assets/missing-ABC123DE.js")
+    assert missing.status_code == 404
+    assert "immutable" not in missing.headers.get("cache-control", "")
