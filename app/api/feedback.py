@@ -55,44 +55,9 @@ async def submit_feedback(body: FeedbackRequest) -> dict[str, Any]:
         logger.warning("MySQL store unavailable: %s", e)
     learning = False
     try:
-        from app.learning.feedback_collector import feedback_collector
+        from app.learning.feedback_collector import collect_feedback_sample
 
-        # Auto-compute diff_operations when the frontend doesn't supply them.
-        # This is the critical fix: without diff_operations, diff_count=0 in
-        # SQLite, which makes PatternAnalyzer skip the record (Guard 2).
-        # We compute a simple "replace whole SQL" diff so the collector
-        # records diff_count > 0 and PatternAnalyzer can analyse the edit.
-        diff_operations = None
-        sql_gen = body.sql_generated or ""
-        sql_final = body.sql_final or ""
-        if sql_final and sql_gen and sql_gen != sql_final:
-            try:
-                from app.models.feedback import DiffOp
-
-                diff_operations = [
-                    DiffOp(
-                        op_type="replace",
-                        position=0,
-                        old_text=sql_gen,
-                        new_text=sql_final,
-                        length=len(sql_final),
-                    )
-                ]
-            except Exception:
-                diff_operations = None
-
-        feedback_collector.collect(
-            session_id=body.session_id or "unknown",
-            query_id=body.query_id or "unknown",
-            nl_input=body.nl_input,
-            sql_generated=body.sql_generated,
-            sql_final=body.sql_final or None,
-            rating=body.rating,
-            feedback_text=body.feedback_text or None,
-            diff_operations=diff_operations,
-            domain_id=body.domain or None,
-        )
-        learning = True
+        learning = collect_feedback_sample(record)
     except Exception as e:
         logger.warning("Feedback collector unavailable: %s", e)
     if storage == "mysql" and learning:
@@ -100,7 +65,7 @@ async def submit_feedback(body: FeedbackRequest) -> dict[str, Any]:
     elif storage == "mysql":
         message = "感谢您的反馈！反馈已写入 MySQL，但学习队列当前不可用。"
     elif learning:
-        message = "感谢您的反馈！反馈已进入学习队列，但未写入 MySQL（仅进程内保留）。"
+        message = "感谢您的反馈！反馈已进入本地学习队列，未写入 MySQL，反馈列表仅在进程内保留。"
     else:
         message = "感谢您的反馈！MySQL 与学习队列当前均不可用，反馈仅在进程内保留。"
     return {

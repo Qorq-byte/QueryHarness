@@ -34,7 +34,7 @@ class TestLearningLoop:
             collector.collect(
                 session_id=f"s{i}",
                 query_id=f"q{i}",
-                nl_input=f"query about orders {i}",
+                nl_input="query about active orders",
                 sql_generated="SELECT * FROM orders",
                 sql_final="SELECT * FROM orders WHERE status = 'active'",
                 rating=4,

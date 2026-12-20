@@ -22,6 +22,7 @@ import os
 import re
 import sqlite3
 import time
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -242,6 +243,12 @@ class LearnedRuleRegistry:
         for key in [key for key in self._cache if key[0] == tenant_id]:
             del self._cache[key]
 
+    def close(self) -> None:
+        """Release every tenant's SQLite handle and discard cached decisions."""
+        self._store.close()
+        self._cache.clear()
+        self._last_error.clear()
+
     def record_review(
         self,
         rule_id: str,
@@ -250,8 +257,8 @@ class LearnedRuleRegistry:
     ) -> bool:
         """Persist a review decision from the API layer.
 
-        Returns ``False`` when the store could not be written; callers must not
-        fail the review endpoint because of an auxiliary store.
+        Returns ``False`` when the store could not be written. Callers should
+        leave the review pending and report that the decision did not take effect.
         """
         try:
             payload = info or {}
@@ -304,7 +311,7 @@ class LearnedRuleRegistry:
             return cached[1]
         error = ""
         try:
-            rules = self._store.approved(domain)
+            rules = self._store.approved(domain or "default")
         except Exception as exc:
             rules = []
             error = type(exc).__name__
@@ -322,6 +329,7 @@ class LearnedRuleRegistry:
         A rule without a pattern always matches.  Invalid regexes are treated as
         literal substrings so a malformed learned pattern cannot break a query.
         """
+        query_text = unicodedata.normalize("NFC", query_text)
         matched: list[BusinessRule] = []
         for rule in rules:
             pattern = (rule.pattern or "").strip()
@@ -343,5 +351,6 @@ learned_rule_registry = LearnedRuleRegistry()
 def configure_learned_rules(db_path: str | Path | None = None) -> LearnedRuleRegistry:
     """Replace the process-wide registry (tests, release reloads, path changes)."""
     global learned_rule_registry
+    learned_rule_registry.close()
     learned_rule_registry = LearnedRuleRegistry(LearnedRuleStore(db_path))
     return learned_rule_registry

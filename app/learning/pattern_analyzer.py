@@ -21,10 +21,16 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 from uuid import uuid4
+
+from sqlglot import TokenType, tokenize
+from sqlglot.errors import TokenError
 
 # ── CandidateRule ─────────────────────────────────────────────────────────
 
@@ -41,7 +47,7 @@ class CandidateRule:
         suggested_pattern: Regex pattern for automatic matching.
         suggested_enforcement: Key-value directives for SQL generation.
         occurrence_count: How many times this pattern was observed.
-        supporting_query_ids: Feedback record IDs that support this rule.
+        supporting_query_ids: Query IDs that support this rule.
         confidence: 0.0–1.0 score based on frequency and consistency.
         status: ``pending_review``, ``approved``, or ``rejected``.
         created_at: ISO-8601 timestamp.
@@ -64,247 +70,127 @@ class CandidateRule:
 # ── diff parsing helpers ──────────────────────────────────────────────────
 
 
-def _strip_sql_comments(sql: str) -> str:
-    """Strip SQL comments to focus diff analysis on actual SQL changes.
-
-    Removes:
-    - Line comments: ``-- ...`` (until end of line)
-    - Block comments: ``/* ... */``
-    - Leading/trailing whitespace per line
-    - Empty lines
-    """
-    # Remove block comments /* ... */
-    sql = re.sub(r"/\*.*?\*/", "", sql, flags=re.DOTALL)
-    # Remove line comments -- ... (but not within strings)
-    lines = []
-    for line in sql.splitlines():
-        # Simple heuristic: strip everything after -- that's not in a string
-        # This handles the common case; edge cases with -- in strings are rare
-        # in generated SQL
-        stripped = re.sub(r"--.*$", "", line).strip()
-        if stripped:
-            lines.append(stripped)
-    return "\n".join(lines)
+_AGGREGATES = {"COUNT", "SUM", "AVG", "MAX", "MIN"}
+_CLAUSES = {
+    "SELECT", "WHERE", "AND", "OR", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "JOIN",
+    "UNION", "OFFSET", "ASC", "DESC", "LEFT", "RIGHT", "INNER", "OUTER", "CROSS", "FULL",
+}
+# Preserve the existing feedback noise filter, but never apply it inside literals.
+_INVALID_TOKENS = {"==", "WHER", "SELEC", "FORM", "FORMM", "UPDTE", "DELTE"}
 
 
-def _parse_diff_operations(sql_before: str, sql_after: str) -> list[dict[str, Any]]:
-    """Extract structured operations from a before/after SQL diff.
-
-    Strips SQL comments first to focus on actual SQL statement changes,
-    not comment modifications.
-
-    Uses character-level comparison via ``difflib.SequenceMatcher`` for
-    single-line SQL and line-level ``unified_diff`` for multi-line SQL.
-
-    Args:
-        sql_before: Original generated SQL.
-        sql_after: User-edited SQL.
-
-    Returns:
-        List of operation dicts with keys: ``type``, ``keyword``,
-        ``table``, ``column``, ``value``.
-    """
-    if not sql_before or not sql_after:
+def _sql_tokens(sql: str) -> list[str]:
+    """Drop true comments and whitespace while retaining quoted text byte for byte."""
+    try:
+        tokens = tokenize(sql, read="sqlite")
+    except TokenError:
+        # A malformed edit must not prevent review of the other feedback records.
         return []
 
-    # Strip comments to focus on actual SQL changes
-    sql_before = _strip_sql_comments(sql_before)
-    sql_after = _strip_sql_comments(sql_after)
+    parts: list[str] = []
+    for token in tokens:
+        kind = token.token_type
+        if kind == TokenType.IDENTIFIER or kind.name.endswith("STRING"):
+            parts.append(sql[token.start : token.end + 1])
+        elif kind == TokenType.VAR and token.text.upper() not in _AGGREGATES:
+            parts.append(token.text.lower())
+        else:
+            parts.append(token.text.upper())
 
-    if sql_before == sql_after:
-        return []
-
-    # Detect whether this is single-line or multi-line
-    before_lines = sql_before.splitlines()
-    after_lines = sql_after.splitlines()
-    is_multiline = len(before_lines) > 1 or len(after_lines) > 1
-
-    ops: list[dict[str, Any]] = []
-
-    if is_multiline:
-        diff = list(
-            difflib.unified_diff(
-                before_lines,
-                after_lines,
-                lineterm="",
-            )
-        )
-        for line in diff:
-            if not line.startswith(("+", "-")) or line.startswith(("+++", "---")):
-                continue
-            op = _classify_diff_line(line)
-            if op:
-                ops.append(op)
-    else:
-        # Single-line SQL: use SequenceMatcher to find added/removed spans
-        s = difflib.SequenceMatcher(None, sql_before, sql_after)
-        for tag, i1, i2, j1, j2 in s.get_opcodes():
-            if tag == "equal":
-                continue
-            elif tag == "insert":
-                added = sql_after[j1:j2]
-                op = _classify_text(added, "add")
-                if op:
-                    ops.append(op)
-            elif tag == "delete":
-                removed = sql_before[i1:i2]
-                op = _classify_text(removed, "remove")
-                if op:
-                    ops.append(op)
-            elif tag == "replace":
-                removed = sql_before[i1:i2]
-                added = sql_after[j1:j2]
-                op_rem = _classify_text(removed, "remove")
-                if op_rem:
-                    ops.append(op_rem)
-                op_add = _classify_text(added, "add")
-                if op_add:
-                    ops.append(op_add)
-
-    return ops
+    if parts and parts[-1] == ";":
+        parts.pop()
+    return [] if ";" in parts else parts
 
 
-def _classify_text(text: str, op_type: str) -> dict[str, Any] | None:
-    """Classify a text fragment as a SQL operation type."""
-    content = text.strip()
-    if not content:
+def _single_clause(short: list[str], long: list[str]) -> list[str] | None:
+    """Prefer a whole inserted clause when predicates share a column or prefix."""
+    size = len(long) - len(short)
+    if size <= 0:
+        return None
+    # The common prefix and suffix may overlap. A split in that overlap
+    # removes exactly the inserted tokens without touching the original query.
+    end = len(short)
+    while end and short[end - 1] == long[end - 1 + size]:
+        end -= 1
+    for start in range(len(short) + 1):
+        if start >= end:
+            if long[start] in _CLAUSES:
+                return long[start : start + size]
+            # WHERE <new> AND <old> shares its WHERE with the old query.
+            # Attribute the trailing connective to the new first predicate.
+            if start and long[start - 1] == "WHERE" and long[start + size - 1] in {"AND", "OR"}:
+                return [long[start + size - 1], *long[start : start + size - 1]]
+        if start == len(short) or short[start] != long[start]:
+            break
+    return None
+
+
+def _format_fragment(parts: list[str]) -> str:
+    """Keep common templates stable, e.g. WHERE o.status = 'paid' and SUM(."""
+    pieces: list[str] = []
+    previous = ""
+    for part in parts:
+        if previous and part not in {")", ".", ","} and previous not in {"(", "."} and not (
+            part == "(" and previous in _AGGREGATES
+        ):
+            pieces.append(" ")
+        pieces.append(part)
+        previous = part
+    return "".join(pieces)
+
+
+def _classify_fragment(parts: list[str], action: str) -> dict[str, Any] | None:
+    if not parts or all(part in {"(", ")", ",", "."} for part in parts):
         return None
 
-    op: dict[str, Any] = {"type": op_type, "raw_text": content}
-    content_upper = content.upper()
-
-    # Detect pattern type by keyword
-    for kw in ["WHERE", "AND", "OR"]:
-        if content_upper.startswith(kw):
-            op["keyword"] = kw
-            break
+    keyword = "OTHER"
+    if parts[0] in {"WHERE", "AND", "OR"}:
+        keyword = parts[0]
+    elif any(a in _AGGREGATES and b == "(" for a, b in pairwise(parts)):
+        keyword = "AGGREGATE"
     else:
-        if "JOIN" in content_upper:
-            op["keyword"] = "JOIN"
-        elif "GROUP BY" in content_upper:
-            op["keyword"] = "GROUP_BY"
-        elif "ORDER BY" in content_upper:
-            op["keyword"] = "ORDER_BY"
-        elif "HAVING" in content_upper:
-            op["keyword"] = "HAVING"
-        elif any(agg in content_upper for agg in ("SUM(", "COUNT(", "AVG(", "MAX(", "MIN(")):
-            op["keyword"] = "AGGREGATE"
-        else:
-            op["keyword"] = "OTHER"
+        for clause in ("JOIN", "GROUP BY", "ORDER BY", "HAVING"):
+            if clause in parts:
+                keyword = clause.replace(" ", "_")
+                break
 
-    # Try to extract table.column or column reference
-    col_match = re.search(r"(?:(\w+)\.)?(\w+)\s*(?:!=|>=|<=|<>|[=><])", content)
-    if col_match:
-        if col_match.group(1):
-            op["table"] = col_match.group(1).lower()
-        op["column"] = col_match.group(2).lower()
-
+    op: dict[str, Any] = {
+        "type": action, "keyword": keyword, "raw_text": _format_fragment(parts),
+    }
+    for i, (column, operator) in enumerate(pairwise(parts)):
+        if operator not in {"=", "!=", ">=", "<=", "<>", ">", "<"}:
+            continue
+        if re.fullmatch(r"\w+", column):
+            op["column"] = column.lower()
+            if i >= 2 and parts[i - 1] == "." and re.fullmatch(r"\w+", parts[i - 2]):
+                op["table"] = parts[i - 2].lower()
+            break
     return op
 
 
-def _classify_diff_line(line: str) -> dict[str, Any] | None:
-    """Classify a unified-diff line as a SQL operation."""
-    op_type = "add" if line.startswith("+") else "remove"
-    return _classify_text(line[1:], op_type)
-
-
-# ── SQL validity & meaningful-edit checks ────────────────────────────────
-#
-# These helpers guard PatternAnalyzer against spurious "edits" that produce
-# phantom rule candidates. The classic failure mode is test residue: a user
-# (or an automated test) appends garbage characters like "111" or a typoed
-# clause like "where uesr_id==1" to the end of an otherwise valid SQL
-# statement. Without these guards, PatternAnalyzer treats the garbage as a
-# real edit and generates a candidate rule describing it.
-
-
-# Regex: detect obviously-invalid SQL constructs that would never appear in
-# real SQL:
-#   - Double equals (``==``) — valid in Python/JS, invalid in SQL
-#   - Trailing digits/letters glued to a semicolon (``;123``, ``;abc``)
-#   - Misspelled keywords (``wher``, ``selec``, ``form``)
-_INVALID_SQL_PATTERNS = re.compile(
-    r"==|"  # SQL uses single = for comparison
-    r";\s*[A-Za-z0-9]+\s*;|"  # "; garbage;" tail
-    r";\s*\d+\s*$|"  # "; 123" trailing digits
-    r"\b(wher|selec|form|formm|updte|delte)\b",  # misspelled keywords
-    re.IGNORECASE,
-)
-
-
-def _is_valid_sql(sql: str) -> bool:
-    """Heuristic check: does *sql* look like parseable SQL?
-
-    This intentionally uses a fast regex-based heuristic rather than a
-    full sqlglot parse, because:
-      1. sqlglot may not be installed in all environments.
-      2. We only need to catch the common garbage patterns (typos,
-         trailing digits, double-equals) — not validate full SQL syntax.
-      3. Performance: PatternAnalyzer may call this on every record.
-    """
-    if not sql or not sql.strip():
-        return False
-
-    # Strip comments before checking (comments may contain prose that
-    # matches our invalid-SQL patterns by coincidence).
-    cleaned = _strip_sql_comments(sql).strip()
-    if not cleaned:
-        # The SQL is *all* comments — definitely not a real edited query.
-        return False
-
-    return not _INVALID_SQL_PATTERNS.search(cleaned)
-
-
-def _is_meaningful_edit(sql_before: str, sql_after: str) -> bool:
-    """Check whether the difference between two SQL strings is a real edit.
-
-    Returns False when the difference is trivial test residue (e.g., a
-    few garbage characters appended to the end of an otherwise identical
-    statement). This is used as a fallback when ``diff_count == 0`` but
-    ``sql_gen != sql_final`` — a data-inconsistency signal.
-    """
+def _parse_diff_operations(sql_before: str, sql_after: str) -> list[dict[str, Any]]:
+    """Compare SQL tokens so layout changes cannot create whole-query rules."""
     if not sql_before or not sql_after:
-        return False
+        return []
+    before, after = _sql_tokens(sql_before), _sql_tokens(sql_after)
+    if not before or not after or before == after:
+        return []
+    if any(t.upper() in _INVALID_TOKENS for t in after):
+        return []
+    if after[: len(before)] == before and _CLAUSES.isdisjoint(after[len(before) :]):
+        return []  # Unstructured trailing input, e.g. "SELECT 1 111".
 
-    # Strip comments for fair comparison
-    before = _strip_sql_comments(sql_before).strip()
-    after = _strip_sql_comments(sql_after).strip()
-
-    if before == after:
-        return False
-
-    # If sql_after starts with sql_before (tail-append pattern), the
-    # appended content must contain a SQL keyword to count as a
-    # meaningful edit.  This filters garbage like "tehstjsejr" or
-    # "111" while allowing short real edits like "LIMIT 5".
-    if after.startswith(before):
-        tail = after[len(before) :].strip()
-        if not tail:
-            return False
-        sql_keywords = (
-            "select",
-            "where",
-            "and",
-            "or",
-            "order",
-            "group",
-            "having",
-            "limit",
-            "join",
-            "union",
-            "insert",
-            "update",
-            "delete",
-        )
-        return any(kw in tail.lower() for kw in sql_keywords)
-
-    # If sql_before starts with sql_after (head-trimmed pattern), the
-    # removal is always meaningful (user deleted a clause).
-    if before.startswith(after):
-        return True
-
-    # Otherwise the strings diverge in the middle — treat as meaningful.
-    return True
+    if added := _single_clause(before, after):
+        fragments = [(added, "add")]
+    elif removed := _single_clause(after, before):
+        fragments = [(removed, "remove")]
+    else:
+        fragments = []
+        matcher = difflib.SequenceMatcher(None, before, after)
+        for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+            if tag != "equal":
+                fragments.extend(((before[i1:i2], "remove"), (after[j1:j2], "add")))
+    return [op for parts, action in fragments if (op := _classify_fragment(parts, action))]
 
 
 def _normalize_operation(op: dict[str, Any]) -> str:
@@ -408,36 +294,25 @@ class PatternAnalyzer:
             # inconsistency). These filters prevent PatternAnalyzer from
             # generating fake rule candidates from corrupted records. ──
 
-            # Guard 1: require non-empty nl_input OR explicit diff ops.
-            # Records with empty nl_input and diff_count=0 are auto-
-            # generated (e.g. by record_query in learning.py) and never
-            # represent real user edits. But if diff_count > 0 (the user
-            # edited the SQL even though nl_input wasn't captured), we
-            # still keep the record — the edit itself is the signal.
-            nl_input = (rec.get("nl_input") or "").strip()
-            diff_count = int(rec.get("diff_count", 0) or 0)
-            if not nl_input and diff_count == 0:
+            # An edit without a question must never produce a match-all rule.
+            nl_input = unicodedata.normalize("NFC", rec.get("nl_input") or "").strip()
+            if not nl_input:
                 continue
-
-            # Guard 2: require a meaningful edit (not just test residue).
-            # This filters out garbage like "SELECT ...;tehstjsejr" or
-            # "SELECT ...;111" appended to otherwise-valid SQL. We always
-            # check this, even when diff_count > 0, because the frontend
-            # always sets diff_count=1 for any sql_gen != sql_final —
-            # including garbage appends.
-            if not _is_meaningful_edit(sql_gen, sql_final):
-                continue
-
-            # Guard 3: require the edited SQL to be parseable.
-            # This filters out garbage like "SELECT name FROM users;111"
-            # or "SELECT name FROM users where uesr_id==1" (typo with
-            # double-equals, which is invalid SQL).
-            if not _is_valid_sql(sql_final):
-                continue
+            domain_id = rec.get("domain_id") or "default"
+            question = " ".join(nl_input.split()).lower()
 
             ops = _parse_diff_operations(sql_gen, sql_final)
+            seen: set[str] = set()
             for op in ops:
-                key = _normalize_operation(op)
+                # Keep conflicting literal values distinct. One feedback record
+                # counts once per edit even if a clause is repeated in its SQL.
+                key = json.dumps(
+                    [domain_id, question, _normalize_operation(op), op.get("raw_text", "")],
+                    ensure_ascii=False,
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
                 clusters.setdefault(key, []).append(
                     {
                         "feedback_id": rec.get("id", ""),
@@ -446,7 +321,7 @@ class PatternAnalyzer:
                         "nl_input": nl_input,
                         "sql_generated": sql_gen,
                         "sql_final": sql_final,
-                        "domain_id": rec.get("domain_id", ""),
+                        "domain_id": domain_id,
                     }
                 )
 
@@ -514,23 +389,29 @@ class PatternAnalyzer:
             # Build enforcement suggestion
             enforcement: dict[str, str] = {}
             if op_type in ("WHERE", "AND", "OR") and add_remove == "add":
-                enforcement["require_condition"] = f"{table}.{column}" if table else (column or "")
-            elif op_type == "AGGREGATE":
-                enforcement["aggregation_note"] = desc
+                enforcement["require_where"] = "true"
+                if column:
+                    enforcement["require"] = column
+            elif op_type == "AGGREGATE" and add_remove == "add":
+                if aggregate := re.search(r"(?i)\b(SUM|COUNT|AVG|MAX|MIN)\(", raw_text):
+                    enforcement["require"] = aggregate.group(0)
 
             # Build SQL template from the raw text fragment
             sql_template = raw_text if raw_text else (column or "")
 
+            words = (first.get("nl_input") or "").split()
+            pattern = r"\s+".join(re.escape(word) for word in words)
+            digest = hashlib.sha256(key.encode()).hexdigest()[:24]
             rule = CandidateRule(
-                rule_id=f"cr_{hashlib.md5(key.encode()).hexdigest()[:8]}",
+                rule_id=f"cr_{digest}",
                 domain_id=first.get("domain_id", ""),
                 pattern_description=desc,
-                suggested_rule_name=f"auto_{key.lower()}",
-                suggested_pattern=re.escape(raw_text or column or ""),
+                suggested_rule_name=f"auto_{op_type.lower()}_{digest}",
+                suggested_pattern=rf"^\s*{pattern}\s*$" if words else r"(?!)",
                 sql_template=sql_template,
                 suggested_enforcement=enforcement,
                 occurrence_count=count,
-                supporting_query_ids=[it["feedback_id"] for it in items if it.get("feedback_id")],
+                supporting_query_ids=[it["query_id"] for it in items if it.get("query_id")],
                 confidence=confidence,
                 created_at=datetime.now(UTC).isoformat(),
             )
