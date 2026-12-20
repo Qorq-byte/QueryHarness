@@ -21,9 +21,26 @@ def gate(key: Hashable, capacity: int = 1) -> asyncio.Semaphore:
     return gates.setdefault((key, capacity), asyncio.Semaphore(capacity))
 
 
+def gate_locked(key: Hashable, capacity: int = 1) -> bool:
+    """Check contention without allocating gates for historical or unknown keys."""
+    gates: GateTable = getattr(asyncio.get_running_loop(), _GATES_ATTRIBUTE, {})
+    existing = gates.get((key, capacity))
+    return existing is not None and existing.locked()
+
+
+@contextlib.asynccontextmanager
+async def temporary_gate(key: Hashable, capacity: int = 1) -> AsyncIterator[None]:
+    """Drop a per-operation gate only after its last holder or waiter has left."""
+    try:
+        async with gate(key, capacity):
+            yield
+    finally:
+        discard_gate(key, capacity)
+
+
 @contextlib.asynccontextmanager
 async def lease(connection: Any) -> AsyncIterator[None]:
-    async with gate(("database", id(connection))):
+    async with temporary_gate(("database", id(connection))):
         yield
 
 
@@ -58,5 +75,7 @@ def discard_gate(key: Hashable, capacity: int = 1) -> None:
     except RuntimeError:
         return
     existing = gates.get((key, capacity))
-    if existing is not None and not existing.locked() and not getattr(existing, "_waiters", None):
+    if existing is not None and (
+        getattr(existing, "_value", 0) == capacity and not getattr(existing, "_waiters", None)
+    ):
         gates.pop((key, capacity), None)

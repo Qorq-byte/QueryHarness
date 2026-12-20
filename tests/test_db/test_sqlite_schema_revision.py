@@ -127,7 +127,8 @@ def test_extraction_rejects_ddl_during_introspection():
 
         def ddl_during_introspection(sql):
             nonlocal changed
-            if not changed and sql.startswith("PRAGMA main.table_info"):
+            # Inject the DDL when the bulk column query starts, before the final version check.
+            if not changed and "pragma_table_xinfo(" in sql.lower():
                 changed = True
                 conn.execute("ALTER TABLE marker ADD COLUMN added TEXT")
 

@@ -5,7 +5,8 @@ Connects SQLite, DuckDB, PostgreSQL, MySQL, Snowflake, ClickHouse, Trino and Sta
 
 import asyncio
 import inspect
-from contextlib import suppress
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -58,11 +59,21 @@ class ConnectionFactory:
 
     @classmethod
     async def create(cls, db_type: DatabaseType, config: dict[str, Any], db_id: str = "") -> Any:
-        from app.db.runtime import gate
+        from app.db.runtime import temporary_gate
 
         key = (get_current_tenant_id(), db_id)
-        async with gate(("connect", key)):
+        async with temporary_gate(("connect", key)):
             return await cls._create(db_type, config, key)
+
+    @classmethod
+    @asynccontextmanager
+    async def probe(cls, db_type: DatabaseType, config: dict[str, Any]) -> AsyncIterator[Any]:
+        """Own an unregistered temporary handle, including a possible MySQL pool."""
+        conn = await cls.create(db_type, config)
+        try:
+            yield conn
+        finally:
+            await cls._close_handle(conn)
 
     @classmethod
     async def _create(
@@ -294,10 +305,10 @@ class ConnectionFactory:
     @classmethod
     async def aclose(cls, db_id: str) -> None:
         """Wait for users of a current-tenant connection, then release it."""
-        from app.db.runtime import gate
+        from app.db.runtime import temporary_gate
 
         key = (get_current_tenant_id(), db_id)
-        async with gate(("connect", key)):
+        async with temporary_gate(("connect", key)):
             await cls._aclose(key)
 
     @classmethod

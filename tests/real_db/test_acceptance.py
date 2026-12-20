@@ -56,6 +56,45 @@ async def test_real_schema_keys_and_namespace(service, connection):
     assert ConnectionFactory.get_info(identity).db_type == service.kind
 
 
+async def test_metadata_round_trips_are_constant(service, connection, monkeypatch):
+    """Count actual driver requests for all five fixture tables, without stubbing any data."""
+    _, conn = connection
+    calls = []
+
+    def instrument(method):
+        original = getattr(type(conn), method)
+
+        async def counted(self, operation, *args, **kwargs):
+            if self is conn:
+                calls.append(operation)
+            return await original(self, operation, *args, **kwargs)
+
+        monkeypatch.setattr(type(conn), method, counted)
+
+    if service.kind == "postgresql":
+        instrument("fetch")
+        instrument("fetchrow")
+    else:
+        instrument("query")
+    snapshot = await SchemaExtractor.extract(conn, DatabaseType(service.kind))
+    assert len(snapshot.tables) == 5
+    assert len(calls) == (4 if service.kind == "postgresql" else 5)
+
+
+async def test_catalogs_and_queries_share_driver_lease(connection):
+    from app.api.schema import list_catalogs
+
+    identity, conn = connection
+    results = await asyncio.gather(
+        list_catalogs(identity),
+        ExecuteSQLNode().execute(query(identity, conn, "SELECT COUNT(*) FROM orders")),
+        list_catalogs(identity),
+    )
+    assert results[0] == results[2]
+    assert results[0]["current_database"] in results[0]["catalogs"]
+    assert results[1].result["rows"] == [[5]]
+
+
 async def test_composite_foreign_keys_keep_column_pairing(service, connection):
     _, conn = connection
     schema = await SchemaExtractor.extract(conn, DatabaseType(service.kind))

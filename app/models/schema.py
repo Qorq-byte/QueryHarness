@@ -143,7 +143,7 @@ class TableSchema:
 
 @dataclass(frozen=True)
 class DuckDBSourceState:
-    """Native namespace identity, not a table/column DDL or data version."""
+    """Native namespace and DDL identity. Data changes alone do not invalidate it."""
 
     catalog_name: str
     catalog_oid: int
@@ -151,6 +151,7 @@ class DuckDBSourceState:
     schema_oid: int
     search_path: str
     temporary_objects: tuple[tuple[str, str], ...] = ()
+    main_catalog_revision: int | None = None
 
 
 @dataclass
