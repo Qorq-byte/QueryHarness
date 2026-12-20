@@ -1,8 +1,9 @@
 # Runtime flow / 运行流程
 
-The README diagram is a labelled one-page illustration of the shipped boot and request path. It is
-not a live trace, not telemetry and not a performance measurement.
-README 中的流程图是一页式示意标注，描述实际启动与请求链路，不是实时记录、监控数据或性能数据。
+This diagram follows a request from startup through the default query plan to the response.
+It illustrates the control flow. For measured results, see the [acceptance report](optimization/full-project-acceptance.md).
+
+下图展示服务启动、默认查询计划和响应返回的过程。实测结果见[验收报告](optimization/full-project-acceptance.md)。
 
 ![Animated runtime diagram / 动态流程图](../assets/runtime-flow.svg)
 
