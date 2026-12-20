@@ -6,9 +6,10 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+from anyio import CancelScope
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import PlainTextResponse, Response
 
 logger = logging.getLogger(__name__)
 
@@ -16,21 +17,31 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def _single_lifespan(app: FastAPI) -> AsyncIterator[None]:
     """The sole owner of startup and awaited shutdown in all launch modes."""
+    app.state.initialized = False
+    try:
+        await _initialize_app(app)
+        app.state.initialized = True
+        yield
+    finally:
+        app.state.initialized = False
+        with CancelScope(shield=True):
+            await _close_app()
+
+
+async def _initialize_app(app: FastAPI) -> None:
     import asyncio
 
-    from app.auth.database import close_auth_pool, init_auth_db
+    from app.auth.database import init_auth_db
     from app.bootstrap import initialize_catalogs
-    from app.db.connections import ConnectionFactory
     from app.db.tenant_profiles import load_tenant_query_profiles
-    from app.llm.factory import get_default_router, publish_llm_router, reset_default_router
+    from app.llm.factory import get_default_router, publish_llm_router
     from app.llm.router import LiteLLMRouter, RouterConfig
-    from app.rag.engine import close_rag_engine, get_rag_engine, initialize_rag_engine
-    from app.storage.mysql_store import get_store, init_db
+    from app.rag.engine import aclose_rag_engine, get_rag_engine, initialize_rag_engine
+    from app.storage.mysql_store import init_db
 
     initialize_catalogs()
     components = {"storage": False, "auth": False, "rag": False, "llm": False}
     app.state.components = components
-    app.state.initialized = False
     starters: list[tuple[str, Callable[[], Awaitable[object]]]] = [
         ("storage", init_db),
         ("auth", init_auth_db),
@@ -48,11 +59,15 @@ async def _single_lifespan(app: FastAPI) -> AsyncIterator[None]:
             await asyncio.wait_for(initialize_rag_engine(), timeout=10)
         components["rag"] = True
     except Exception:
-        close_rag_engine()
+        await aclose_rag_engine()
         logger.warning("RAG unavailable; schema linking will degrade explicitly", exc_info=True)
     try:
         from app.api.settings import reload_llm_router_from_db
 
+        # An unpublished pool after failed bootstrap is not an empty settings table.
+        # Never replace an unreadable deployment configuration with provider defaults.
+        if not components["storage"]:
+            raise RuntimeError("Storage startup did not complete")
         await asyncio.wait_for(reload_llm_router_from_db(), timeout=10)
         components["llm"] = not get_default_router().mock_mode
     except Exception:
@@ -61,34 +76,50 @@ async def _single_lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Keep failure visible until a successful settings update or reload.
         publish_llm_router(LiteLLMRouter(RouterConfig(), mock_mode=True))
         components["llm"] = False
-    try:
-        await load_tenant_query_profiles()
-        app.state.initialized = True
-        yield
-    finally:
-        app.state.initialized = False
-        from app.background import stop_background
-        from app.subagent.manager import subagent_manager
+    await load_tenant_query_profiles()
 
-        # Uvicorn drains requests before lifespan shutdown; close async handles explicitly.
-        for name, close in [
-            ("background", stop_background),
-            ("subagents", subagent_manager.deactivate_all),
-            ("databases", ConnectionFactory.aclose_all),
-            ("auth", close_auth_pool),
-        ]:
-            try:
-                await close()
-            except Exception:
-                logger.exception("Resource shutdown failed: %s", name)
-        store = get_store()
-        if store is not None:
-            try:
-                await store.close()
-            except Exception:
-                logger.exception("Storage shutdown failed")
-        close_rag_engine()
-        reset_default_router()
+
+async def _close_app() -> None:
+    """Also called if startup fails or is cancelled before serving a request."""
+    from app.api.learning import aclose_learning_embeddings, close_learning_stores
+    from app.api.query import _SESSION_STORE
+    from app.auth.database import close_auth_pool
+    from app.background import stop_background
+    from app.db.connections import ConnectionFactory
+    from app.llm.factory import reset_default_router
+    from app.mcp.fastmcp_client import mcp_client_manager
+    from app.rag.engine import aclose_rag_engine
+    from app.storage.mysql_store import get_store
+    from app.subagent.manager import subagent_manager
+    from app.workflow.plan_selection import reset_runtime
+
+    closers: list[tuple[str, Callable[[], Awaitable[object]]]] = [
+        ("background", stop_background),
+        ("subagents", subagent_manager.deactivate_all),
+        ("MCP clients", mcp_client_manager.disconnect_all),
+        ("databases", ConnectionFactory.aclose_all),
+        ("auth", close_auth_pool),
+        ("RAG", aclose_rag_engine),
+        ("learning embeddings", aclose_learning_embeddings),
+    ]
+    store = get_store()
+    if store is not None:
+        closers.append(("storage", store.close))
+    for name, close in closers:
+        try:
+            await close()
+        except Exception:
+            logger.exception("Resource shutdown failed: %s", name)
+    for name, reset in (
+        ("learning", close_learning_stores),
+        ("workflow", reset_runtime),
+        ("sessions", _SESSION_STORE.clear),
+        ("LLM", reset_default_router),
+    ):
+        try:
+            reset()
+        except Exception:
+            logger.exception("Resource shutdown failed: %s", name)
 
 
 @asynccontextmanager
@@ -110,10 +141,10 @@ def create_app() -> FastAPI:
     Returns a fully configured FastAPI app with all routers mounted.
     """
     from app.auth.access import require_operator
+    from app.auth.security import validate_jwt_config
     from app.config.settings import settings
 
-    if settings.jwt_secret == "change-me-in-production" or len(settings.jwt_secret) < 32:
-        raise ValueError("JWT_SECRET must be configured with at least 32 characters")
+    validate_jwt_config()
 
     app = FastAPI(
         title="QueryHarness",
@@ -179,22 +210,21 @@ def create_app() -> FastAPI:
         subagents.router, dependencies=protected, prefix="/api/v1", tags=["Subagents"]
     )
 
-    from pathlib import Path
-
-    _data = Path(__file__).parent.parent.parent / "data"
-
     from app.api.frontend import register_frontend
+    from app.auth.avatars import load_avatar
 
     register_frontend(app)
 
     # Avatar static files → /avatars/{filename}
     @app.get("/avatars/{filename}", include_in_schema=False)
-    async def avatar_file(filename: str) -> Response:
-        avatar_path = _data / "avatars" / filename
-        if not avatar_path.exists():
-            from fastapi.responses import PlainTextResponse
-
+    def avatar_file(filename: str) -> Response:
+        avatar = load_avatar(auth._AVATAR_DIR, filename)
+        if avatar is None:
             return PlainTextResponse("Not Found", status_code=404)
-        return FileResponse(str(avatar_path))
+        content, mime = avatar
+        return Response(content, media_type=mime, headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        })
 
     return app

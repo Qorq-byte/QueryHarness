@@ -105,7 +105,7 @@ async def require_operator(
                 status_code=409,
                 detail={
                     "code": "OFFLINE_MAINTENANCE_REQUIRED",
-                    "message": "Stop all workers before maintenance",
+                    "message": "共享发布期间此操作不可用。请由管理员停用全部工作进程后离线维护。",
                 },
             )
         if not route_path.startswith(("/query", "/sessions/")) and route_path != "/metrics":

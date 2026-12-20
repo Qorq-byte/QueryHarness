@@ -10,18 +10,23 @@ DELETE /api/v1/auth/account   — delete account
 
 from __future__ import annotations
 
-import os
+import asyncio
 import secrets
-import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Any
 
-from aiomysql import IntegrityError
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Response, UploadFile
+from aiomysql import Cursor, Error, IntegrityError
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.concurrency import run_in_threadpool
+from starlette.types import Message
 
 from app.auth import database
+from app.auth.avatars import MAX_BYTES, avatar_type, save_avatar
 from app.auth.database import get_connection
 from app.auth.models import (
     ChangePasswordRequest,
@@ -39,9 +44,59 @@ from app.auth.security import (
 )
 from app.auth.tenant import DEFAULT_TENANT_ID, normalize_tenant_id
 
-router = APIRouter()
+
+def _bounded_avatar_form(request: Request) -> Request:
+    """Enforce the upload bound before multipart parsing can spool a large file."""
+    # The exact file cap is checked separately. Allow room for multipart headers.
+    remaining = MAX_BYTES + 64 * 1024
+
+    async def receive() -> Message:
+        nonlocal remaining
+        message = await request.receive()
+        remaining -= len(message.get("body", b""))
+        if remaining < 0:
+            raise HTTPException(400, "头像上传请求过大，图片大小不能超过 5MB")
+        return message
+
+    return Request(request.scope, receive=receive)
+
+
+class AuthRoute(APIRoute):
+    """Validation errors must never include a password or raw registration body."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        original = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            try:
+                if self.path.endswith("/avatar"):
+                    request = _bounded_avatar_form(request)
+                return await original(request)
+            except RequestValidationError as exc:
+                errors = [
+                    {k: item[k] for k in ("loc", "msg", "type") if k in item}
+                    for item in exc.errors()
+                ]
+                raise HTTPException(422, detail=errors) from None
+
+        return handle
+
+
+router = APIRouter(route_class=AuthRoute)
 _security = HTTPBearer(auto_error=False)
 _ACCOUNT_KEY = "id = %s AND tenant_id = %s AND token_version = %s"
+
+
+@asynccontextmanager
+async def _account_cursor() -> AsyncIterator[Cursor]:
+    """A ready pool can still lose connectivity between requests."""
+    try:
+        async with get_connection() as conn, conn.cursor() as cursor:
+            yield cursor
+    except IntegrityError:
+        raise
+    except (Error, OSError, RuntimeError):
+        raise HTTPException(503, "账号数据库暂不可用，请稍后重试") from None
 
 
 def _account_params(user: dict[str, Any]) -> tuple[int, int, int]:
@@ -70,9 +125,11 @@ def _auth_column_names(description: Sequence[Sequence[object]] | None) -> list[s
 _AVATAR_DIR = Path(__file__).parent.parent.parent / "data" / "avatars"
 
 
-def _ensure_avatar_dir() -> None:
-    """Ensure the avatar upload directory exists."""
-    _AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+def _check_password_input(*passwords: str) -> None:
+    if any(len(password.encode("utf-8")) > 72 for password in passwords):
+        raise HTTPException(status_code=422, detail="密码不能超过 72 个 UTF-8 字节")
+    if not database.auth_database_ready():
+        raise HTTPException(status_code=503, detail="账号数据库暂不可用，请稍后重试")
 
 
 # ── Helper: build response from a row ───────────────────────────
@@ -164,11 +221,10 @@ async def register(
         (registration_token or "").encode("utf-8"), settings.registration_token.encode("utf-8")
     ):
         raise HTTPException(status_code=403, detail="邀请码无效，请检查后重试")
-    if len(body.password.encode("utf-8")) > 72:
-        raise HTTPException(status_code=422, detail="密码不能超过 72 个 UTF-8 字节")
+    _check_password_input(body.password)
 
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             # Check for duplicate email
             await cur.execute("SELECT id FROM users WHERE email = %s", (body.email,))
             if await cur.fetchone():
@@ -180,7 +236,7 @@ async def register(
                 raise HTTPException(status_code=409, detail="该用户名已被使用")
 
             # Insert new user
-            pw_hash = hash_password(body.password)
+            pw_hash = await asyncio.to_thread(hash_password, body.password)
             await cur.execute(
                 "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s)",
                 (body.username, body.email, pw_hash),
@@ -212,8 +268,9 @@ async def register(
 @router.post("/login", response_model=TokenResponse)
 async def login(body: LoginRequest) -> TokenResponse:
     """Authenticate with email + password. Returns a JWT token."""
+    _check_password_input(body.password)
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             await cur.execute("SELECT * FROM users WHERE email = %s", (body.email,))
             row = await cur.fetchone()
             if row is None:
@@ -222,7 +279,9 @@ async def login(body: LoginRequest) -> TokenResponse:
             cols = _auth_column_names(cur.description)
             user_row = dict(zip(cols, row, strict=True))
 
-            if not verify_password(body.password, user_row["password_hash"]):
+            if not await asyncio.to_thread(
+                verify_password, body.password, user_row["password_hash"]
+            ):
                 raise HTTPException(status_code=401, detail="邮箱或密码错误")
 
     except HTTPException:
@@ -237,7 +296,7 @@ async def login(body: LoginRequest) -> TokenResponse:
 async def me(current_user: Annotated[dict[str, Any], Depends(get_current_user)]) -> UserResponse:
     """Return the currently authenticated user's profile."""
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             await cur.execute(
                 f"SELECT * FROM users WHERE {_ACCOUNT_KEY}", _account_params(current_user),
             )
@@ -271,7 +330,7 @@ async def workspace(
         "tenant_id": current_user["tenant_id"],
         "username": current_user["username"],
         "access": access,
-        **({"configuration_read_only": True} if access == "tenant"
+        **({"configuration_read_only": True} if access in {"system", "tenant"}
            and settings.shared_worker_release else {}),
     }
 
@@ -282,8 +341,9 @@ async def change_password(
     current_user: Annotated[dict[str, Any], Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Change the current user's password."""
+    _check_password_input(body.old_password, body.new_password)
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             # Fetch current user
             params = _account_params(current_user)
             await cur.execute(f"SELECT * FROM users WHERE {_ACCOUNT_KEY}", params)
@@ -295,11 +355,13 @@ async def change_password(
             user_row = dict(zip(cols, row, strict=True))
 
             # Verify old password
-            if not verify_password(body.old_password, user_row["password_hash"]):
+            if not await asyncio.to_thread(
+                verify_password, body.old_password, user_row["password_hash"]
+            ):
                 raise HTTPException(status_code=400, detail="当前密码错误")
 
             # Update password
-            new_hash = hash_password(body.new_password)
+            new_hash = await asyncio.to_thread(hash_password, body.new_password)
             changed = await cur.execute(
                 f"UPDATE users SET password_hash = %s WHERE {_ACCOUNT_KEY} AND password_hash = %s",
                 (new_hash, *params, user_row["password_hash"]),
@@ -321,46 +383,39 @@ async def upload_avatar(
     current_user: Annotated[dict[str, Any], Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Upload a new avatar image for the current user."""
-    # Validate file type
-    allowed_types = {"image/jpeg", "image/png", "image/gif", "image/webp"}
-    if file.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="仅支持 JPEG、PNG、GIF、WebP 格式的图片")
-
-    # Validate file size (max 5MB)
-    contents = await file.read()
-    if len(contents) > 5 * 1024 * 1024:
+    contents = await file.read(MAX_BYTES + 1)
+    if len(contents) > MAX_BYTES:
         raise HTTPException(status_code=400, detail="图片大小不能超过 5MB")
+    try:
+        mime = await run_in_threadpool(avatar_type, contents)
+        if mime != file.content_type:
+            raise ValueError("Mismatched image type")
+    except ValueError:
+        raise HTTPException(400, detail="请上传有效的 JPEG、PNG、GIF 或 WebP 图片") from None
 
-    _ensure_avatar_dir()
-
-    # Generate unique filename
-    ext = os.path.splitext(file.filename or "avatar.png")[1] or ".png"
-    filename = f"{current_user['user_id']}_{uuid.uuid4().hex[:8]}{ext}"
-    filepath = _AVATAR_DIR / filename
-
-    # Save file
-    filepath.write_bytes(contents)
-
-    # Build avatar URL
-    avatar_url = f"/avatars/{filename}"
+    try:
+        filepath = await run_in_threadpool(
+            save_avatar, _AVATAR_DIR, current_user["user_id"], contents, mime
+        )
+    except OSError:
+        raise HTTPException(503, detail="头像存储暂不可用，请稍后重试") from None
+    avatar_url = f"/avatars/{filepath.name}"
 
     # Update database
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             changed = await cur.execute(
                 f"UPDATE users SET avatar_url = %s WHERE {_ACCOUNT_KEY}",
                 (avatar_url, *_account_params(current_user)),
             )
             if changed != 1:
                 raise HTTPException(status_code=401, detail="Session expired, sign in again")
-    except HTTPException:
-        filepath.unlink(missing_ok=True)
-        raise
-    except Exception as e:
-        # Clean up uploaded file on DB failure
-        if filepath.exists():
-            filepath.unlink()
-        raise HTTPException(status_code=500, detail="头像更新失败，请稍后重试") from e
+    except BaseException as exc:
+        with suppress(OSError):
+            filepath.unlink(missing_ok=True)
+        if isinstance(exc, HTTPException) or not isinstance(exc, Exception):
+            raise
+        raise HTTPException(status_code=503, detail="头像更新失败，请稍后重试") from exc
 
     return {"status": "ok", "avatar_url": avatar_url, "message": "头像更新成功"}
 
@@ -371,8 +426,9 @@ async def delete_account(
     current_user: Annotated[dict[str, Any], Depends(get_current_user)],
 ) -> dict[str, Any]:
     """Permanently delete the current user's account."""
+    _check_password_input(body.password)
     try:
-        async with get_connection() as conn, conn.cursor() as cur:
+        async with _account_cursor() as cur:
             # Fetch current user
             params = _account_params(current_user)
             await cur.execute(f"SELECT * FROM users WHERE {_ACCOUNT_KEY}", params)
@@ -384,7 +440,9 @@ async def delete_account(
             user_row = dict(zip(cols, row, strict=True))
 
             # Verify password
-            if not verify_password(body.password, user_row["password_hash"]):
+            if not await asyncio.to_thread(
+                verify_password, body.password, user_row["password_hash"]
+            ):
                 raise HTTPException(status_code=400, detail="密码错误，无法注销账号")
 
             # Delete user

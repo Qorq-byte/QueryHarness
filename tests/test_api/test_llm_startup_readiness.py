@@ -66,6 +66,28 @@ async def startup(tmp_path, monkeypatch):
     adapter.connection.close()
 
 
+async def test_failed_storage_bootstrap_cannot_publish_environment_defaults(startup, monkeypatch):
+    from app.storage import mysql_store
+
+    app, _ = startup
+
+    async def broken_store():
+        raise RuntimeError("incompatible settings schema")
+
+    monkeypatch.setattr(mysql_store, "init_db", broken_store)
+    monkeypatch.setattr(api_settings, "_get_store", lambda: None)
+    factory.publish_llm_router(LiteLLMRouter(RouterConfig(default_model="old"), mock_mode=False))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://fixture"
+        ) as client:
+            response = await client.get("/health/ready")
+        assert response.status_code == 503
+        assert response.json()["components"]["storage"] is False
+        assert response.json()["components"]["llm"] is False
+        assert factory.get_default_router().mock_mode is True
+
+
 def deny_settings_reads(adapter):
     adapter.connection.set_authorizer(
         lambda action, *args: (
