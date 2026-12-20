@@ -33,8 +33,11 @@ function FreshQuery($text) {
     B fill 'textarea[aria-label="数据问题"]' $text
     B click 'button[aria-label="发送查询"]'
 }
-B goto http://127.0.0.1:8018/workspace
-B eval .verify_tmp_scripts/browser_auth.js
+# Seed same-origin storage on a route without automatic login redirects.
+B goto http://127.0.0.1:8018/health
+# The gstack daemon may have been started from a different checkout.
+$fixtureDir = (Resolve-Path -LiteralPath '.verify_tmp_scripts').Path
+B eval (Join-Path $fixtureDir 'browser_auth.js')
 B goto http://127.0.0.1:8018/workspace
 B wait 'textarea[aria-label="数据问题"]'
 B js 'window.qaStart = await (await fetch("/qa-counts")).json()'
@@ -42,7 +45,7 @@ FreshQuery normal_case
 Start-Sleep -Seconds 2
 AssertText '查询执行完成 · 3 行'
 AssertText '测试模型（MOCK）'
-B screenshot .verify_tmp_scripts/stage5-desktop.png
+B screenshot (Join-Path $fixtureDir 'stage5-desktop.png')
 FreshQuery empty_case
 Start-Sleep -Seconds 1
 AssertText '查询执行完成，结果为 0 行'
@@ -57,12 +60,12 @@ Start-Sleep -Milliseconds 200
 B click 'button[title="新建对话"]'
 Start-Sleep -Seconds 5
 B js 'if(document.getElementById("root").textContent.includes("查询执行完成")) throw new Error("Cancelled result leaked"); "PASS cancel/new conversation isolation"'
-B js 'const end=await (await fetch("/qa-counts")).json(); const delta=(end["/api/v1/query/stream"]||0)-(window.qaStart["/api/v1/query/stream"]||0); if(delta!==4 || end["/api/v1/query"]) throw new Error(JSON.stringify(end)); ({stream_requests:delta,json_replays:0})'
+B js 'const end=await (await fetch("/qa-counts")).json(); const delta=(end["/api/v1/query/stream"]||0)-(window.qaStart["/api/v1/query/stream"]||0); const replays=(end["/api/v1/query"]||0)-(window.qaStart["/api/v1/query"]||0); if(delta!==4 || replays!==0) throw new Error(JSON.stringify({delta,replays})); ({stream_requests:delta,json_replays:replays})'
 Write-Output 'PASS exactly four stream requests, zero JSON replays'
 B viewport 375x812
 B js 'if(document.documentElement.scrollWidth>innerWidth) throw new Error("Mobile overflow"); ({width:innerWidth,scrollWidth:document.documentElement.scrollWidth})'
 B js 'const r=document.querySelector("button[aria-label=发送查询]").getBoundingClientRect(); if(r.bottom>innerHeight || r.right>innerWidth || r.top<0) throw new Error("Mobile send button outside viewport"); "PASS mobile input dock is visible"'
-B screenshot .verify_tmp_scripts/stage5-mobile.png
+B screenshot (Join-Path $fixtureDir 'stage5-mobile.png')
 B viewport 1280x800
 B click 'a:has-text("领域知识")'
 Start-Sleep -Milliseconds 500
@@ -77,24 +80,24 @@ B js 'if(document.activeElement.value!=="keyboard_qa") throw new Error("Typing l
 B press Escape
 B js 'if(document.querySelector("[role=dialog]")) throw new Error("Escape did not close"); "PASS Escape closes modal"'
 B js 'window.originalFetch=window.fetch; window.fetch=(url,opts)=>String(url).includes("/api/v1/databases") ? Promise.reject(new TypeError("Failed to fetch")) : window.originalFetch(url,opts)'
-B click 'a:has-text("数据Schema")'
+B click 'a:has-text("数据表结构")'
 Start-Sleep -Milliseconds 300
 AssertText '数据库信息不可用'
 B js 'const text=document.getElementById("root").textContent; if(text.includes("pg_warehouse") || text.includes("sqlite_main")) throw new Error("Fake database shown offline"); window.fetch=window.originalFetch; "PASS offline schema has no fake connections"'
 B js 'localStorage.removeItem("nl2sql_token"); localStorage.removeItem("nl2sql_user")'
 B goto http://127.0.0.1:8018/login
 B snapshot -i
-B click 'button:has-text("Sign up")'
+B click '.mode button:has-text("注册")'
 Start-Sleep -Milliseconds 250
 B snapshot -i
 B js 'const state={invitation:!!document.querySelector("input[aria-label=注册邀请码]"),hiddenLoginInputs:document.querySelectorAll("[inert] input").length}; if(!state.invitation || state.hiddenLoginInputs!==2) throw new Error("Invitation form or hidden login focus: "+JSON.stringify(state)); "PASS invitation field and hidden login inert"'
 B js 'window.fetch=async(url,opts)=>{window.invitationHeader=opts.headers["X-Registration-Token"]; return new Response(JSON.stringify({detail:"合成注册拒绝"}),{status:403,headers:{"Content-Type":"application/json"}})}'
-B fill '.flip-back input[aria-label="注册邀请码"]' synthetic-invite-only
-B fill '.flip-back input[aria-label="Username"]' qa_user
-B fill '.flip-back input[aria-label="Email"]' qa@example.invalid
-B fill '.flip-back input[aria-label="Password"]' test-password-only
-B fill '.flip-back input[aria-label="Confirm password"]' test-password-only
-B click '.flip-back button[type="submit"]'
+B fill '.signup-form input[aria-label="注册邀请码"]' synthetic-invite-only
+B fill '.signup-form input[aria-label="用户名"]' qa_user
+B fill '.signup-form input[aria-label="邮箱"]' qa@example.invalid
+B fill '.signup-form input[aria-label="密码"]' test-password-only
+B fill '.signup-form input[aria-label="确认密码"]' test-password-only
+B click '.signup-form button[type="submit"]'
 B js 'if(window.invitationHeader!=="synthetic-invite-only") throw new Error("Invitation not sent"); "PASS invitation header forwarded (intercepted UI test only)"'
 AssertText '合成注册拒绝'
 B console
