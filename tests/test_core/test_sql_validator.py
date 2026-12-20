@@ -304,3 +304,64 @@ class TestTypeCompatibility:
 
     def test_float_decimal_compatible(self):
         assert SQLValidator._types_compatible("FLOAT", "DECIMAL(10,2)")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT SUM(o.amount) FROM orders o JOIN users u ON o.uid=u.id "
+        "WHERE o.status='paid' AND u.status=1",
+        "SELECT AVG(total) FROM (SELECT amount AS total FROM orders) a",
+        "WITH q AS (SELECT status, amount FROM orders) SELECT AVG(q.amount) "
+        "FROM q JOIN users u ON u.id=1 WHERE q.status='paid'",
+        "SELECT SUM(DISTINCT amount) FROM orders WHERE amount BETWEEN 1 AND 100",
+        "SELECT o.status FROM orders o WHERE EXISTS "
+        "(SELECT 1 FROM users o WHERE o.status=2) AND o.status='paid'",
+    ],
+)
+@pytest.mark.parametrize("dialect", ["sqlite", "postgres"])
+async def test_numeric_precision_and_scoped_same_name_columns_do_not_warn(sql, dialect):
+    from app.core.query_evidence import supplied_schema
+
+    schema = supplied_schema(
+        "CREATE TABLE orders(uid INT, status TEXT, amount DECIMAL(10,2));"
+        "CREATE TABLE users(id INT, status INT, amount TEXT);",
+        dialect,
+    )
+    report = await SQLValidator(dialect).validate(sql, schema=schema)
+    assert report.passed, report.schema_errors
+    assert report.type_valid and not report.type_errors
+
+
+@pytest.mark.parametrize("dialect", ["sqlite", "postgres"])
+async def test_mismatched_aggregate_and_comparison_are_still_reported(dialect):
+    from app.core.query_evidence import supplied_schema
+
+    schema = supplied_schema(
+        "CREATE TABLE users(id INT, status INTEGER, amount TEXT);"
+        "CREATE TABLE orders(uid INT, status TEXT, amount DECIMAL(10,2));",
+        dialect,
+    )
+    report = await SQLValidator(dialect).validate(
+        "SELECT SUM(u.amount) FROM users u JOIN orders o ON o.uid=u.id WHERE u.status='paid'",
+        schema=schema,
+    )
+    assert report.passed and not report.type_valid
+    assert any("TYPE_WARNING" in warning for warning in report.type_errors)
+    assert any("TYPE_ERROR" in warning for warning in report.type_errors)
+
+
+async def test_frozen_sql_references_pass_static_checks_and_match_fixture_facts():
+    from app.core.query_evidence import supplied_schema
+    from app.evaluation.acceptance_data import DIRECTORY
+    from app.evaluation.acceptance_sql import load_sql, sql_self_check
+
+    schema = supplied_schema((DIRECTORY / "schema.sql").read_text(encoding="utf-8"), "sqlite")
+    suite = load_sql()
+    validator = SQLValidator("sqlite")
+    for case in suite["sql_cases"]:
+        report = await validator.validate(case["gold_sql"], schema=schema)
+        assert report.passed and report.type_valid, case["id"]
+    checks = sql_self_check(suite)
+    assert checks["gold_check_count"] == 90
+    assert checks["counterexamples_killed"] == checks["counterexample_count"] == 30

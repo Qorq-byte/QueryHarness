@@ -26,10 +26,18 @@ class NodeConfig:
 
     temperature: float = 0.3
     max_candidates: int = 1
-    max_rows: int = 100
-    timeout_ms: int = 30000
+    # None inherits the deployment policy. Explicit values may only lower it.
+    max_rows: int | None = None
+    timeout_ms: int | None = None
     mode: str = "default"  # "default", "self_heal"
     extras: dict[str, Any] = field(default_factory=dict)
+
+    def execution_limits(self, max_rows: int, timeout_ms: int) -> tuple[int, int]:
+        """Intersect explicit YAML limits with the active policy."""
+        return (
+            min(max_rows, self.max_rows) if self.max_rows is not None else max_rows,
+            min(timeout_ms, self.timeout_ms) if self.timeout_ms is not None else timeout_ms,
+        )
 
 
 @dataclass

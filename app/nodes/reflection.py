@@ -101,6 +101,7 @@ _ERROR_PATTERNS: list[tuple[str, str, str]] = [
     # ── Schema errors ────────────────────────────────────────────────
     ("no such table", ErrorCategory.SCHEMA, "fix_schema"),
     ("no such column", ErrorCategory.SCHEMA, "fix_schema"),
+    ("unknown column", ErrorCategory.SCHEMA, "fix_schema"),
     # "column … not found" / "table … not found" / "relation … does not exist"
     ("not found", ErrorCategory.SCHEMA, "fix_schema"),
     ("does not exist", ErrorCategory.SCHEMA, "fix_schema"),
@@ -222,10 +223,12 @@ class ReflectionNode(BaseNode):
             ``last_execution``: Dict from ``ExecuteSQLNode``.
             ``query_text``: Original NL query.
         """
-        sql: str = input.context.get("sql", "")
+        sql: str = input.context.get("primary_sql") or input.context.get("sql", "")
         query_text: str = input.context.get("query_text", input.query_text)
         last_exec: dict[str, Any] | None = input.context.get("last_execution")
         auto_revise: bool = input.config.get("auto_revise", True)
+        if input.context.get("execution_error"):
+            last_exec = {"status": "execution_error", "error": input.context["execution_error"]}
 
         # Guard: coerce non-dict last_execution to None
         if last_exec is not None and not isinstance(last_exec, dict):

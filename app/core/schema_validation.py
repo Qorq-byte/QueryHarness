@@ -19,6 +19,13 @@ def check_schema_references(
     except (SqlglotError, ValueError) as exc:
         return False, [f"SCHEMA_ERROR: {exc}"]
 
+    return qualify_schema_references(expression, schema, dialect)
+
+
+def qualify_schema_references(
+    expression: exp.Expr, schema: SchemaSnapshot, dialect: str | None,
+) -> tuple[bool, list[str]]:
+    """Qualify a private syntax tree in place for subsequent column diagnostics."""
     # Resolve only the tables this statement names. Building a sqlglot mapping
     # for the whole snapshot cost ~0.5 s per request against 1k tables (one
     # rendered identifier per column plus a normalisation pass per table) while

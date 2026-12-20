@@ -321,3 +321,29 @@ class TestSelfHealContext:
         )
 
         assert "no such column: missing" not in captured["prompt"]
+
+
+@pytest.mark.parametrize(("config", "expected"), [
+    ({}, [0.3]),
+    ({"temperature": 0, "num_candidates": 2}, [0, 0]),
+    ({"temperature": 0.7, "strategy": "multi_perspective", "num_candidates": 2}, [0.7, 0.7]),
+    ({"temperature": 0.6, "streaming": True}, [0.6]),
+])
+async def test_generation_temperature_reaches_each_provider_call(config, expected):
+    from app.llm.router import LiteLLMRouter, RouterConfig
+
+    temperatures = []
+
+    class RecordingRouter(LiteLLMRouter):
+        async def complete(self, **kwargs):
+            temperatures.append(kwargs["temperature"])
+            return {"choices": [{"message": {"content": "SELECT 1"}}]}
+
+        async def complete_stream(self, **kwargs):
+            temperatures.append(kwargs["temperature"])
+            yield "SELECT 1"
+
+    node = GenerateSQLNode(router=RecordingRouter(RouterConfig(), mock_mode=True))
+    result = await node.execute(NodeInput("orders", config=config))
+    assert not result.errors
+    assert temperatures == expected

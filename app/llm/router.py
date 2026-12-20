@@ -34,7 +34,14 @@ from app.llm.completion import IncompleteCompletionError, check_completion, resp
 from app.llm.responses import normalize_completion
 from app.llm.streaming import StreamEvent, checked_events
 from app.llm.tenant_endpoints import approved_tenant_endpoint, resolve_public_model_address
-from app.llm.usage import active_usage, current_attempt, observe, observe_response
+from app.llm.usage import (
+    _usage_field,
+    active_usage,
+    current_attempt,
+    observe,
+    observe_response,
+    usage_tokens,
+)
 
 # ── LiteLLM integration (optional — graceful degradation) ────────────
 try:
@@ -166,11 +173,9 @@ class CostTracker:
         Returns:
             The created ``CostRecord``.
         """
-        # Try to extract usage from litellm response object
-        if response is not None and hasattr(response, "usage"):
-            usage = response.usage
-            prompt_tokens = prompt_tokens or getattr(usage, "prompt_tokens", 0)
-            completion_tokens = completion_tokens or getattr(usage, "completion_tokens", 0)
+        usage = _usage_field(response, "usage")
+        prompt_tokens = prompt_tokens or usage_tokens(usage, "prompt_tokens") or 0
+        completion_tokens = completion_tokens or usage_tokens(usage, "completion_tokens") or 0
 
         price = self._PRICING.get((provider, model), (0.0, 0.0))
         cost = (prompt_tokens * price[0] + completion_tokens * price[1]) / 1_000_000

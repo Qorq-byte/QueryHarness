@@ -108,6 +108,19 @@ class GenerateSQLNode(AgenticNode):
     # Lifecycle
     # ------------------------------------------------------------------
 
+    async def update_context(
+        self, output: NodeOutput, shared_context: dict[str, Any],
+    ) -> dict[str, Any]:
+        # The revision prompt has already consumed the preceding diagnostics.
+        # Even a failed generation must not return the old SQL or its rows.
+        previous_attempt = {
+            "candidates", "sql", "primary_sql", "primary_candidate", "generation_warnings",
+            "last_execution", "execution_error", "validation_report", "validation_passed",
+            "plan_analysis", "reflection", "error_analysis", "needs_revision", "fix_hints",
+        }
+        context = {k: v for k, v in shared_context.items() if k not in previous_attempt}
+        return await super().update_context(output, context)
+
     async def execute(self, input: NodeInput) -> NodeOutput:
         """Generate SQL from the parsed NL query.
 
@@ -145,10 +158,11 @@ class GenerateSQLNode(AgenticNode):
 
         num_candidates = input.config.get("num_candidates", 1)
         strategy = input.config.get("strategy", "temperature")
+        temperature = input.config.get("temperature", 0.3)
         model = input.config.get("model")
         dialect = input.config.get("dialect")
         streaming = input.config.get("streaming", False)
-        rag_context = input.config.get("rag_context")
+        rag_context = input.config.get("rag_context") or input.context.get("rag_context")
         error_context = input.config.get("error_context")
         if error_context is None and input.config.get("mode") == "self_heal":
             error_context = _repair_context(input.context)
@@ -189,6 +203,7 @@ class GenerateSQLNode(AgenticNode):
                     domain=domain,
                     history=history,
                     similar_pairs=similar_pairs,
+                    temperature=temperature,
                     model=model,
                     dialect=dialect,
                     rag_context=rag_context,
@@ -254,6 +269,7 @@ class GenerateSQLNode(AgenticNode):
                     similar_pairs=similar_pairs,
                     num_candidates=num_candidates,
                     strategy=strategy,
+                    temperature=temperature,
                     model=model,
                     dialect=dialect,
                     rag_context=rag_context,
