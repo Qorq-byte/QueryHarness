@@ -13,11 +13,22 @@ Key classes:
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from anyio import BrokenResourceError, CancelScope, ClosedResourceError, EndOfStream
 
 from app.mcp.transport import MCPTransportConfig, create_transport
 from app.models.mcp import MCPResourceDef, MCPServerConfig, MCPToolDef
+
+if TYPE_CHECKING:
+    from mcp.client.session import ClientSession
+
+logger = logging.getLogger(__name__)
 
 # ── Client connection ───────────────────────────────────────────────────────
 
@@ -31,104 +42,144 @@ class MCPClientConnection:
     """
 
     config: MCPServerConfig
-    transport_config: MCPTransportConfig = field(default_factory=MCPTransportConfig)
-    _session: Any = None
-    _connected: bool = False
+    transport_config: MCPTransportConfig = field(default_factory=MCPTransportConfig, repr=False)
+    _session: ClientSession | None = field(default=None, init=False, repr=False)
+    _owner: asyncio.Task[None] | None = field(default=None, init=False, repr=False)
+    _stop: asyncio.Event = field(default_factory=asyncio.Event, init=False, repr=False)
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
 
-    async def connect(self) -> None:
-        """Establish the MCP session with the external server."""
-        if self._connected:
-            return
-
+    async def _serve(self, ready: asyncio.Future[None]) -> None:
+        """Enter and exit both AnyIO task groups in the same task."""
         from mcp.client.session import ClientSession
 
         try:
-            transport = create_transport(self.transport_config)
-            async with transport as (read_stream, write_stream):
-                self._session = ClientSession(read_stream, write_stream)
-                await self._session.initialize()
-                self._connected = True
-        except Exception as exc:
-            self._connected = False
-            raise ConnectionError(
-                f"Failed to connect to MCP server '{self.config.name}': {exc}"
-            ) from exc
+            async with (
+                create_transport(self.transport_config) as (reader, writer),
+                ClientSession(
+                    reader, writer, read_timeout_seconds=self.transport_config.sse_read_timeout
+                ) as session,
+            ):
+                await session.initialize()
+                if ready.cancelled():
+                    return
+                self._session = session
+                ready.set_result(None)
+                try:
+                    await self._stop.wait()
+                finally:
+                    self._session = None
+        except Exception:
+            # Transport errors can include secret headers, URLs or command arguments.
+            if not ready.done():
+                ready.set_exception(ConnectionError("MCP connection failed"))
+            else:
+                logger.warning("MCP client transport closed unexpectedly")
+        finally:
+            if not ready.done():
+                ready.set_exception(ConnectionError("MCP connection interrupted"))
+
+    async def _finish_owner(self, *, cancel: bool = False) -> None:
+        owner = self._owner
+        if owner is None:
+            return
+        self._stop.set()
+        if cancel:
+            owner.cancel()
+        with CancelScope(shield=True):
+            completion = asyncio.gather(owner, return_exceptions=True)
+            try:
+                await asyncio.shield(completion)
+            except asyncio.CancelledError:
+                await completion
+                raise
+            finally:
+                self._owner = None
+                self._session = None
+
+    async def connect(self) -> None:
+        """Wait for initialization once, preserving the transport for future calls."""
+        async with self._lock:
+            if self.is_connected:
+                return
+            await self._finish_owner()
+            self._stop = asyncio.Event()
+            ready = asyncio.get_running_loop().create_future()
+            self._owner = asyncio.create_task(self._serve(ready), name="mcp-client")
+            try:
+                async with asyncio.timeout(self.transport_config.timeout):
+                    await ready
+            except TimeoutError:
+                await self._finish_owner(cancel=True)
+                raise ConnectionError("MCP connection timed out") from None
+            except BaseException:
+                await self._finish_owner(cancel=True)
+                raise
 
     async def disconnect(self) -> None:
-        """Close the MCP session."""
-        self._connected = False
-        self._session = None
-
-    async def list_tools(self) -> list[MCPToolDef]:
-        """List all tools exposed by the remote server."""
-        if not self._session:
-            await self.connect()
-        if not self._session:
-            return []
-
-        result = await self._session.list_tools()
-        return [
-            MCPToolDef(
-                name=t.name,
-                description=t.description or "",
-                input_schema=t.inputSchema if hasattr(t, "inputSchema") else {},
-                server_id=self.config.name,
-            )
-            for t in result.tools
-        ]
-
-    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
-        """Call a tool on the remote server and return the result."""
-        if not self._session:
-            await self.connect()
-        if not self._session:
-            raise RuntimeError(f"Not connected to server '{self.config.name}'")
-
-        result = await self._session.call_tool(name, arguments or {})
-        return result
-
-    async def list_resources(self) -> list[MCPResourceDef]:
-        """List all resources exposed by the remote server."""
-        if not self._session:
-            await self.connect()
-        if not self._session:
-            return []
-
-        result = await self._session.list_resources()
-        return [
-            MCPResourceDef(
-                uri=r.uri if hasattr(r, "uri") else str(r),
-                description=r.description or "",
-                server_id=self.config.name,
-            )
-            for r in result.resources
-        ]
-
-    async def read_resource(self, uri: str) -> Any:
-        """Read a resource from the remote server."""
-        if not self._session:
-            await self.connect()
-        if not self._session:
-            raise RuntimeError(f"Not connected to server '{self.config.name}'")
-
-        from pydantic import AnyUrl
-
-        result = await self._session.read_resource(AnyUrl(uri))
-        return result
-
-    async def get_prompt(self, name: str, arguments: dict[str, str] | None = None) -> Any:
-        """Get a prompt template from the remote server."""
-        if not self._session:
-            await self.connect()
-        if not self._session:
-            raise RuntimeError(f"Not connected to server '{self.config.name}'")
-
-        result = await self._session.get_prompt(name, arguments or {})
-        return result
+        """Return only after the owner has exited both contexts."""
+        async with self._lock:
+            await self._finish_owner()
 
     @property
     def is_connected(self) -> bool:
-        return self._connected and self._session is not None
+        return self._session is not None and not self._stop.is_set()
+
+    @property
+    def in_use(self) -> bool:
+        return self._owner is not None and not self._owner.done()
+
+    @asynccontextmanager
+    async def _use_session(self) -> AsyncIterator[ClientSession]:
+        await self.connect()
+        session = self._session
+        if session is None:
+            raise ConnectionError("MCP session is unavailable")
+        try:
+            yield session
+        except (OSError, EndOfStream, BrokenResourceError, ClosedResourceError):
+            async with self._lock:
+                if self._session is session:
+                    await self._finish_owner()
+            # A failed tool may already have run. Never repeat it automatically.
+            raise ConnectionError("MCP transport interrupted") from None
+
+    async def list_tools(self) -> list[MCPToolDef]:
+        async with self._use_session() as session:
+            result = await session.list_tools()
+        return [
+            MCPToolDef(
+                name=tool.name,
+                description=tool.description or "",
+                input_schema=tool.input_schema,
+                server_id=self.config.name,
+            )
+            for tool in result.tools
+        ]
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        async with self._use_session() as session:
+            return await session.call_tool(name, arguments or {})
+
+    async def list_resources(self) -> list[MCPResourceDef]:
+        async with self._use_session() as session:
+            result = await session.list_resources()
+        return [
+            MCPResourceDef(
+                uri=str(resource.uri),
+                description=resource.description or "",
+                content_type=resource.mime_type or "application/json",
+                server_id=self.config.name,
+            )
+            for resource in result.resources
+        ]
+
+    async def read_resource(self, uri: str) -> Any:
+        async with self._use_session() as session:
+            return await session.read_resource(uri)
+
+    async def get_prompt(self, name: str, arguments: dict[str, str] | None = None) -> Any:
+        async with self._use_session() as session:
+            return await session.get_prompt(name, arguments or {})
 
 
 # ── Client manager ──────────────────────────────────────────────────────────
@@ -143,10 +194,9 @@ class MCPClientManager:
     Usage::
 
         manager = MCPClientManager()
-        manager.register_server(MCPTransportConfig(
-            transport="sse",
-            url="http://localhost:8081/sse",
-        ))
+        manager.register_server(
+            MCPServerConfig(name="server-name", server_type="external", port=8081)
+        )
         await manager.connect("server-name")
         tools = await manager.list_tools("server-name")
         result = await manager.call_tool("server-name", "my_tool", {"arg": "val"})
@@ -168,6 +218,9 @@ class MCPClientManager:
             server_config: The MCP server configuration (from registry or manual).
             transport_config: Transport settings. Built from server_config if None.
         """
+        previous = self._connections.get(server_config.name)
+        if previous is not None and previous.in_use:
+            raise RuntimeError("Call disconnect before replacing a live MCP connection")
         if transport_config is None:
             transport_config = MCPTransportConfig(
                 transport=server_config.transport,
@@ -183,6 +236,9 @@ class MCPClientManager:
 
     def unregister_server(self, name: str) -> None:
         """Remove a registered server."""
+        connection = self._connections.get(name)
+        if connection is not None and connection.in_use:
+            raise RuntimeError("Call disconnect before removing a live MCP connection")
         self._connections.pop(name, None)
 
     async def connect(self, name: str) -> MCPClientConnection:
@@ -209,8 +265,7 @@ class MCPClientManager:
 
     async def disconnect_all(self) -> None:
         """Disconnect from all registered MCP servers."""
-        for conn in self._connections.values():
-            await conn.disconnect()
+        await asyncio.gather(*(conn.disconnect() for conn in self._connections.values()))
 
     async def list_tools(self, name: str) -> list[MCPToolDef]:
         """List tools from a connected MCP server."""
@@ -257,6 +312,8 @@ class MCPClientManager:
 
     def reset(self) -> None:
         """Clear all registered connections. Useful for testing."""
+        if any(connection.in_use for connection in self._connections.values()):
+            raise RuntimeError("Call disconnect_all before clearing live MCP connections")
         self._connections.clear()
 
 

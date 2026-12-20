@@ -67,6 +67,8 @@ def query_error(exc: Exception) -> dict[str, Any]:
             from app.harness.mysql_coordination import CoordinationUnavailableError
 
             failure = classify_query_failure(CoordinationUnavailableError())
+        elif exc.status_code == 403 and detail.get("code") == "SQL_PERMISSION_DENIED":
+            failure = QueryFailure("SQL_PERMISSION_DENIED", "SQL read permission denied", 403)
         elif exc.status_code in {401, 403}:
             failure = QueryFailure(
                 "INVALID_REQUEST", "Operator authentication required", exc.status_code
