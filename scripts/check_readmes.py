@@ -6,7 +6,8 @@ Run from the repository root::
 
 ``README.md`` is the English entry; ``README.zh-CN.md``, ``README.zh-TW.md`` and
 ``README.ja.md`` are the Simplified Chinese, Traditional Chinese and Japanese mirrors.
-The checker compares their section counts and relative link targets, resolves local
+The checker compares section counts and relative link targets for both the READMEs
+and their localized setup guides in ``docs/guides/``. It resolves local
 links, images and anchors, runs the SQLite example, rejects a duplicated English page or a
 concatenated bilingual page, and verifies that the static diagram fits on one page.
 Standard library only.
@@ -21,13 +22,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-BODIES = {
-    "README.md": "## Overview",
-    "README.zh-CN.md": "## 项目简介",
-    "README.zh-TW.md": "## 專案簡介",
-    "README.ja.md": "## 概要",
-}
-FILES = list(BODIES)
+FILES = ("README.md", "README.zh-CN.md", "README.zh-TW.md", "README.ja.md")
+GUIDES = {name: name.replace("README", "docs/guides/setup") for name in FILES}
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
@@ -78,14 +74,17 @@ def h2(text: str) -> list[str]:
     return [title for level, title in headings(text) if level == 2]
 
 
-def body_targets(text: str, start: str) -> list[str]:
-    """Relative link targets inside one language body, ignoring navigation and anchors."""
-    body = text[text.index(start) :]
+def body_targets(text: str, readme: str) -> list[str]:
+    """Compare local destinations, accounting for language switches and guide backlinks."""
+    body = strip_code(text)
+    localized = {GUIDES[readme]: GUIDES["README.md"], f"../../{readme}": "../../README.md"}
     targets: list[str] = []
-    for raw in LINK.findall(strip_code(body)) + IMAGE.findall(strip_code(body)):
+    for raw in LINK.findall(body) + IMAGE.findall(body):
         if raw.startswith(("http://", "https://", "mailto:", "#")):
             continue
-        targets.append(urlparse(unquote(raw)).path)
+        target = urlparse(unquote(raw)).path
+        if target not in FILES:
+            targets.append(localized.get(target, target))
     return sorted(targets)
 
 
@@ -103,7 +102,7 @@ def check_links(path: Path, problems: list[str]) -> None:
                 problems.append(f"{path.name}: missing anchor {target}")
             continue
         parsed = urlparse(decoded)
-        candidate = (ROOT / parsed.path).resolve()
+        candidate = (path.parent / parsed.path).resolve()
         if not candidate.exists():
             problems.append(f"{path.name}: missing file {parsed.path}")
             continue
@@ -136,39 +135,43 @@ def check_first_query(path: Path, text: str, problems: list[str]) -> None:
         problems.append(f"{path.name}: SQLite result differs from the displayed table")
 
 
+def check_editions(files: dict[str, str], problems: list[str]) -> None:
+    expected_count: int | None = None
+    expected_targets: list[str] = []
+    for readme, name in files.items():
+        path = ROOT / name
+        if not path.is_file():
+            problems.append(f"missing file {name}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        levels = [level for level, _ in headings(text)]
+        if levels.count(1) != 1:
+            problems.append(f"{name}: expected exactly one level-1 title, found {levels.count(1)}")
+        count = len(h2(text))
+        targets = body_targets(text, readme)
+        if expected_count is None:
+            expected_count, expected_targets = count, targets
+        if count != expected_count:
+            problems.append(f"{name}: expected {expected_count} sections, found {count}")
+        if targets != expected_targets:
+            diff = set(targets).symmetric_difference(expected_targets)
+            problems.append(f"{name}: local links differ from {files['README.md']}: {sorted(diff)}")
+        if name == "README.md" and re.search(r"^# 简体中文\s*$", text, re.MULTILINE):
+            problems.append("README.md: Chinese section found; keep languages on separate pages")
+        check_links(path, problems)
+        if name == readme:
+            switches = set(LINK.findall(strip_code(text))).intersection(FILES)
+            if switches != set(FILES) - {name}:
+                problems.append(f"{name}: missing or incorrect language switch")
+            check_first_query(path, text, problems)
+
+
 def main() -> None:
     problems: list[str] = []
     if (ROOT / "README.en.md").exists():
         problems.append("README.en.md is a duplicate of the English README; remove it")
-    texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in FILES}
-
-    for name, text in texts.items():
-        levels = [level for level, _ in headings(text)]
-        if levels.count(1) != 1:
-            problems.append(f"{name}: expected exactly one level-1 title, found {levels.count(1)}")
-    if re.search(r"^# 简体中文\s*$", texts["README.md"], re.MULTILINE):
-        problems.append(
-            "README.md: Chinese section found; keep the languages in separate pages"
-        )
-
-    counts = {name: len(h2(text)) for name, text in texts.items()}
-    if len(set(counts.values())) != 1:
-        detail = ", ".join(f"{name}={count}" for name, count in counts.items())
-        problems.append(f"section counts differ: {detail}")
-
-    en_targets = body_targets(texts["README.md"], BODIES["README.md"])
-    for name in FILES[1:]:
-        targets = body_targets(texts[name], BODIES[name])
-        if targets != en_targets:
-            only_en = [item for item in en_targets if item not in targets]
-            only_other = [item for item in targets if item not in en_targets]
-            problems.append(
-                f"body links differ for {name}: only English {only_en}; only this view {only_other}"
-            )
-
-    for name in FILES:
-        check_links(ROOT / name, problems)
-        check_first_query(ROOT / name, texts[name], problems)
+    check_editions({name: name for name in FILES}, problems)
+    check_editions(GUIDES, problems)
 
     animated = (ROOT / "assets/runtime-flow.svg").read_text(encoding="utf-8")
     static = (ROOT / "assets/runtime-flow-static.svg").read_text(encoding="utf-8")
@@ -187,9 +190,8 @@ def main() -> None:
         for item in problems:
             print("  -", item)
         raise SystemExit(1)
-    sections = next(iter(counts.values()))
     print(
-        f"README checks passed: {len(FILES)} language views, {sections} sections each, "
+        f"README checks passed: {len(FILES)} language views and {len(GUIDES)} setup guides, "
         "links, images and SQLite examples verified, static diagram checked."
     )
 
