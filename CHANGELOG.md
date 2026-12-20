@@ -8,6 +8,22 @@ so `0.1.0` below denotes the current `main`, not a release artefact.
 
 ## [Unreleased]
 
+### QueryHarness local verification, 2026-12-20
+
+- Added metric queries, document search and replacement, workflow selection, source evidence,
+  bounded result tables, CSV export and feedback review to the workbench. Split shared UI,
+  request and stream handling into modules and protected previous builds during publication.
+- Unified read-only execution and authorization across query, agent and MCP paths. Fixed
+  initialization failures, session version handling, SSE teardown, credential validation,
+  domain conflicts, document identities, index synchronization and connector cleanup.
+- Corrected per-step generation parameters, target selection, usage accounting, retrieval
+  evidence, feedback extraction, review counts and calendar-day rating aggregation.
+- Added disposable-database, browser, contract and failure-path tests. See the
+  [acceptance record](docs/optimization/full-project-acceptance.md) and
+  [performance comparison](docs/optimization/full-project-performance.md) for measured results,
+  regressions and outstanding external acceptance conditions.
+
+
 ### Added
 
 - Frozen business holdout import, SQL response and retrieval ranking capture, stratified scoring,

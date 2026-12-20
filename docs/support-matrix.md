@@ -2,6 +2,16 @@
 
 What is wired, what is only declared, and which databases and models have actually been exercised.
 
+## Local verification, 2026-12-20
+
+The [current acceptance record](optimization/full-project-acceptance.md) separates browser,
+offline and disposable database checks from external acceptance. See the
+[deployment guide](optimization/full-project-operations.md), [API and permission matrix](optimization/full-project-api.md),
+[UI request map](optimization/full-project-interface-matrix.md), [connector and index verification](optimization/full-project-database.md)
+and [workflow results](optimization/full-project-workflows.md). The local demo uses a mock model and
+mock embeddings. Its readiness endpoint reports 503 even when storage, authentication and retrieval
+have initialized. Live model quality, Snowflake and deployment capacity remain unverified.
+
 ## Feature status
 
 Status reflects running code, not design documents. Track four separate questions: code implemented,
@@ -20,13 +30,13 @@ a documented part of the surface does not work or is not reachable from the supp
 | Hybrid retrieval: BM25 + vectors + reciprocal-rank fusion | Implemented | `app/rag/engine.py`, `app/knowledge/retrieval/rrf_fusion.py` |
 | Business glossary and domain rules (YAML per domain) | Implemented | `app/config/domains/` |
 | JWT auth against MySQL, administrator allow-list | Implemented | `app/auth/`, `app/api/auth.py` |
-| MCP in both roles: four servers exposed, external tools consumed | Implemented | `app/mcp/servers/`, `app/mcp/client` |
+| MCP server, client and workbench catalog | Independent FastMCP server with 9 tools and 4 resources. Four local catalog groups bind 7 of 16 tools and 7 of 8 resources. Catalog checks do not probe remote services | `app/mcp/fastmcp_server.py`, `app/mcp/fastmcp_client.py`, `app/mcp/local_catalog.py` |
 | SQL workbench utilities: explain, format, validate, translate | Implemented | `app/api/sql_utils.py`, `app/nodes/` |
 | Request-scoped usage record plus optional SQL-free audit | Implemented | `app/llm/usage.py`, `app/audit/store.py` |
 | Offline evaluation CLIs (SQL contracts, retrieval, NL2SQL batches) | Implemented | `app/evaluation/`, `scripts/` |
 | Scoped metric discovery and MCP metric tools | Wired and tested — REST operator gate, independent stdio client with explicit host trust, loopback HTTP MCP operator JWT, shared-worker drift fences | `app/api/metrics.py`, `app/mcp/metric_tools.py`, `app/mcp/query_projection.py`, `app/workflow/metric_runtime.py`. [REST and Streamable HTTP release acceptance](optimization/remaining-implementation-roadmap-2026-11-20.md#m1-指标结果验收命令) |
 | QueryHarness FastMCP HTTP authentication | Operator JWT required for Streamable HTTP and SSE sessions, tools and resources | [HTTP authentication](usage.md#queryharness-mcp-over-http) |
-| Seven read-only database connectors | Implemented and tested | `app/db/connections.py` |
+| Read-only database access | 8 connectors implemented, 7 exercised locally, Snowflake pending. 3 additional dialects have no connector | `app/db/connections.py` |
 | Automatic plan selection at runtime | Implemented — `auto_plan=true` routes through L1 rules, L2 history and a filtered default; off by default | `app/workflow/plan_selection.py` |
 | Template plans besides `request_query` | Five available by default. `metric_query` uses a valid server catalog. `candidate_review` is an explicit preview with fixed validation and execution | `app/workflow/plan_runtime.py`, `app/workflow/metric_runtime.py` |
 | Multi-agent orchestrator / sub-agents | **Partial** — fixed candidate-review preview and tenant-scoped subagent queries through REST, authenticated MCP HTTP and workbench. Template comparison supports bounded HTTP capture and offline pilot gates | [Subagent access](optimization/subagent-rest-boundary.md), [candidate review](optimization/remaining-implementation-roadmap-2026-11-20.md#候选复核预览与子-agent-租户入口) |
@@ -35,7 +45,7 @@ a documented part of the surface does not work or is not reachable from the supp
 | Multi-tenant isolation | **Partial** — opt-in workbench, REST and MCP HTTP use tenant-scoped access on single-worker and single-host immutable deployments | [Migration and runtime acceptance](optimization/tenant-mysql-migration.md) |
 | Answer-accuracy / recall baseline on real data | **Not established** | see the roadmap in `README.md` |
 
-### Focused audit, updated 2026-11-20
+### Historical focused audit, 2026-11-20
 
 | Capability | Implemented | Wired | Local evidence | External acceptance |
 |---|---|---|---|---|
@@ -81,7 +91,7 @@ Snowflake warehouse charges. See
 [Stage 67.1 implementation and acceptance limits](optimization/stage-67-snowflake.md).
 The dedicated fixture, native read-only/timeout/cancel checks and opt-in command are in
 [Snowflake acceptance](optimization/snowflake-acceptance.md); its four tests have not run on a real
-Snowflake account in this session.
+Snowflake account in the current local verification.
 
 Acceptance against one disposable instance does not establish compatibility with every server version,
 catalog, deployment or authentication mode. Use a native read-only account on the target database. The

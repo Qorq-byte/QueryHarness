@@ -5,7 +5,7 @@ The README states the invariant in one line; this page explains how the code kee
 ## Request lifecycle
 
 `POST /api/v1/query` → Pydantic validation (a `model` override must match an enabled provider) →
-`PlanLoader` returns `request_query.yml` → `WorkflowRunner` walks `node_order` → JSON and SSE return a
+the request service resolves an allowed plan (default `request_query.yml`) and validates its YAML → `WorkflowRunner` walks `node_order` → JSON and SSE return a
 `QueryResponse`, while MCP projects the same result into a tool dictionary → the trace is persisted.
 
 Each node runs `setup_input()` → `execute()` → `update_context()` → evaluation. Nodes never call one
@@ -29,10 +29,10 @@ explicit node outcome, never a silent success.
 
 | Layer | Responsibility |
 |---|---|
-| **API** | FastAPI factory and routers; every `/api/v1/*` route except auth requires an operator token |
+| **API** | FastAPI factory and routers; account, tenant and system permissions are listed in the [API matrix](optimization/full-project-api.md) |
 | **Node** | `BaseNode` → `AgenticNode`; the only place computation happens |
 | **Harness** | Config and plan loading (hot-reload on mtime), execution, sessions, permissions, constraints, action history |
-| **DB** | `ConnectionFactory` for 11 dialects, 4 complete drivers, sqlglot-based translation, frozen query targets |
+| **DB** | `ConnectionFactory` for 11 dialects, 8 implemented connectors, sqlglot-based translation, frozen query targets |
 | **Model** | Plain dataclasses; Pydantic only at the API boundary and for settings |
 | **RAG** | Hybrid retrieval, schema graph, glossary, metrics |
 | **LLM** | Routing, budgets, completion-status checks, usage accounting, AES-GCM key storage |
@@ -66,13 +66,29 @@ tests/            177 test modules, 856 test functions
 - **Secure by default** — unlisted tools are denied; SQL is single-statement and read-only by AST.
 - **Global singletons as the DI container** for `mcp_registry`, `settings` and `ConnectionFactory`;
   each request builds its own `NodeRegistry`.
-- **Tests use real SQLite, DuckDB, LanceDB and FTS5**, not mocks. The shared fixture builds an
+- **Tests use real SQLite, DuckDB, LanceDB and FTS5** with controlled model responses. The shared fixture builds an
   e-commerce schema (`users`, `products`, `orders`) from `tests/fixtures/test_schema.sql`.
 - **Declarative configuration** — `agent.yml` and workflow plans are YAML; `ConfigLoader` hot-reloads
   on mtime.
 
 ## MCP in both directions
 
-The system is both an MCP **server** (exposing NL2SQL as tools and resources to external AI clients,
-`db_server` on port 8081 by default) and an MCP **client** (consuming external database, knowledge and
-vector tools through `mcp_registry`).
+`app/bootstrap.py` registers four local catalogs. The displayed host and port describe the
+configuration. Registration does not start a listener. The workspace labels each declared tool
+or resource with its binding status. The independent QueryHarness FastMCP host offers nine
+tools and four resources. HTTP uses operator authentication. Local stdio requires an explicitly
+trusted host. The client retains its managed session until disconnect or application shutdown.
+
+## Ownership and cancellation
+
+A single lifespan owns startup and shutdown. Partially initialized MySQL pools are closed before
+publication. When the settings store cannot start, model readiness remains false. During
+shutdown, server background work, MCP sessions, target connections, retrieval clients, learning
+stores and runtime caches are released. A disconnected SSE consumer cancels the producer.
+Driver cancellation is [connector-specific](optimization/full-project-database.md).
+
+The browser compiles three HTML inputs and the workspace modules into local static files.
+Requests use one deadline through body consumption. An interrupted stream cannot replay SQL
+through JSON. Presentation and account-scoped local summaries are separate from server sessions.
+See [plan contracts](optimization/full-project-workflows.md), [control ownership](optimization/full-project-interface-matrix.md)
+and [immutable worker setup](optimization/immutable-workers.md).

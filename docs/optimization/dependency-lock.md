@@ -19,7 +19,7 @@ python -m pip install -e . -c constraints.txt
 python -m pip install -e '.[dev]' -c constraints.txt
 ```
 
-只锁直接依赖（阶段62后为26个运行时声明，含Windows条件依赖，以及7个dev工具），**不锁传递依赖**。理由：
+只锁直接依赖（本次校验为27个运行时声明，含Windows条件依赖，以及7个dev工具），**不锁传递依赖**。理由：
 
 - 传递依赖的解析结果带平台指纹——Windows 会多装 `tzdata`、`pywin32` 之类，硬编码进仓库会让 Linux/CI 装上不该有的包或触发版本冲突。
 - 固定直接依赖可阻止阶段48观察到的 pydantic、litellm 等版本漂移；传递依赖仍会变化，不能据此宣称完整环境可重复。
